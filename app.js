@@ -161,12 +161,18 @@
       <p class="note">${t.sheetKey}</p></section>`;
   }
 
+  let guideFrom = 'home'; // where Back leads from the rules
+  const guideScreen = () => Guide.screen(GUIDE[lang], t, {
+    topBar: topBar(), chip, cardHelp: cardHelp(Rules.EDITIONS.a30.cards),
+    back: `<button class="go" id="g-back" data-act="fromGuide">${t.back}</button>`,
+  });
+
   function homeScreen() {
     const date = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' });
     const all = [...store.games].sort((a, b) => b.updated - a.updated), last = all.find(g => !isDone(g));
     return `<header class="intro home"><img src="logo.svg" alt="" width="112" height="105"><h1>${t.title}</h1></header>
       <section class="card">${last ? `<button class="go two" id="carry-on" data-act="open" data-v="${last.id}">${t.carryOn}<small>${esc(last.players.join(', '))} · ${t.progress(last.rounds.length, last.total)}</small></button>` : ''}
-        <button class="go${last ? ' alt' : ''}" id="new" data-act="toSetup">${t.newGame}</button>${langPicker()}</section>
+        <button class="go${last ? ' alt' : ''}" id="new" data-act="toSetup">${t.newGame}</button><button class="go alt" id="guide" data-act="toGuide">${GUIDE[lang].open}</button>${langPicker()}</section>
       ${all.length ? `<section class="card"><h2>${t.saved}</h2><p class="note">${t.savedNote}</p>
       ${all.map(g => { const s = scoresOf(g), done = isDone(g), top = t.points(num(Math.max(...s))); return `<div class="saved"><button id="open-${g.id}" class="open" data-act="open" data-v="${g.id}">
         <b>${esc(g.players.join(', '))}</b><small>${date.format(g.updated)} · ${t.editions[g.edition]}</small>
@@ -177,7 +183,8 @@
   // ---- dialogs ------------------------------------------------------------
   const dialogs = {
     menu: () => `<h2 id="dlg-title">${t.menu}</h2>${langPicker()}<button class="go" id="m-home" data-act="toHome">${t.home}</button>
-      ${view === 'setup' ? '' : `<button class="go alt" id="m-new" data-act="toSetup">${t.newGame}</button>`}<button class="soft" id="m-close" data-act="close">${t.close}</button>`,
+      ${view === 'setup' ? '' : `<button class="go alt" id="m-new" data-act="toSetup">${t.newGame}</button>`}
+      ${view === 'guide' ? '' : `<button class="go alt" id="m-guide" data-act="toGuide">${GUIDE[lang].open}</button>`}<button class="soft" id="m-close" data-act="close">${t.close}</button>`,
     remove: () => `<h2 id="dlg-title">${t.removeAsk}</h2><p><b>${esc(store.games.find(g => g.id === dialog.id).players.join(', '))}</b><br>${t.removeNote}</p>
       <button class="go" id="r-yes" data-act="remove">${t.removeYes}</button><button class="soft" id="r-no" data-act="close">${t.cancel}</button>`,
     edit() {
@@ -197,7 +204,7 @@
       const totals = Rules.totals(game), scores = totals.at(-1) ?? game.players.map(() => 0), r = game.rounds.at(-1);
       app.innerHTML = (isDone(game) ? endScreen(scores) : roundScreen(scores)) + graph(totals) + sheet(totals);
       if (!isDone(game) && r.trump) color = COLORS[r.trump];
-    } else app.innerHTML = view === 'setup' ? setupScreen() : homeScreen();
+    } else app.innerHTML = view === 'setup' ? setupScreen() : view === 'guide' ? guideScreen() : homeScreen();
     drawGraph();
     if (saveFailed) app.insertAdjacentHTML('beforeend', `<p class="warn" role="alert">${t.notSaving}</p>`);
     if (helpOpen && document.getElementById('help')) document.getElementById('help').open = true;
@@ -247,6 +254,9 @@
     rounds: (_, v) => { setup.rounds = clamp(setup.rounds + +v, 1, Rules.maxRounds(setup.edition, setup.names.length)); },
     toGame: () => go('game'),
     toHome: () => go('home'),
+    toGuide() { guideFrom = view; go('guide'); },
+    fromGuide: () => go(guideFrom),
+    demo: i => { Guide.demo = i; },
     toSetup() { setup = newSetup(); go('setup'); },
     open(_, id) { Chart.at = null; game = store.games.find(g => g.id === id); save(); go('game'); },
     menu: () => { dialog = { kind: 'menu' }; },
@@ -280,6 +290,8 @@
     actions[b.dataset.act](+b.dataset.i, b.dataset.v);
     if (CHANGES_GAME.includes(b.dataset.act)) { game.updated = Date.now(); save(); }
     render();
+    if (b.dataset.act === 'demo') Guide.play();
+    if (b.dataset.act === 'toGuide') Guide.watch();
   });
   document.addEventListener('input', e => {
     if (e.target.dataset.name) setup.names[e.target.dataset.name] = e.target.value;

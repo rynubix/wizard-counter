@@ -13,6 +13,7 @@ It is a plain static site with no build step. Games are saved in the browser the
 - `chart.js`: the points graph
 - `i18n.js`: all words, in English and German
 - `app.js`: the screens
+- `guide.js`: the rules explainer, in both languages
 - `sw.js`: lets it run without a connection after the first visit
 
 The fonts in `fonts/` (Grenze Gotisch, Alegreya Sans) are under the SIL Open Font License.
