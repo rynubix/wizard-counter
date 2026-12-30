@@ -79,7 +79,7 @@ const Guide = {
     const c = (x, extra) => Guide.card(x, g, t, extra);
     const pips = (n, on) => Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('');
     const example = (said, won, cls) => { const p = Rules.points('classic', said, won); return `<div class="ex ${cls}"><span class="pips" aria-hidden="true">${pips(Math.max(said, won), said)}<br>${pips(Math.max(said, won), won)}</span><span>${g.score[5](said, won)}</span><b>${p > 0 ? '+' + p : '−' + -p}</b></div>`; };
-    return `<header class="intro">${topBar}<h1>${g.title}</h1></header>
+    return `<header class="intro">${topBar}<h1>${g.title}</h1></header><div class="pages">
     <section class="card"><h2>${g.goal[0]}</h2><p>${g.goal[1]}</p><p>${g.goal[2]}</p></section>
     <section class="card"><h2>${g.cards[0]}</h2><div class="fan">${['r1', 'b5', 'g9', 'y13'].map(x => c(x)).join('')}</div><p>${g.cards[1]}</p>
       <div class="magic2"><div>${c('w')}<p>${g.cards[2]}</p></div><div>${c('j')}<p>${g.cards[3]}</p></div></div></section>
@@ -93,7 +93,7 @@ const Guide = {
     <section class="card"><h2>${g.trump[0]}</h2>${g.trump[1].map(([x, s]) => `<div class="case">${x ? c(x) : '<span class="pc empty" aria-hidden="true"></span>'}<p>${s}</p></div>`).join('')}</section>
     <section class="card"><h2>${g.end[0]}</h2><p>${g.end[1]}</p><div class="counts">${[3, 4, 5, 6].map(n => `<div><span>${n} ${g.end[2]}</span><b>${Rules.maxRounds('classic', n)}</b><span>${g.end[3]}</span></div>`).join('')}</div>
       <h3>${g.special}</h3><p>${g.specialNote}</p>${cardHelp}</section>
-    <section class="card">${back}<button class="go alt" id="g-new" data-act="toSetup">${t.newGame}</button></section>`;
+    <section class="card">${back}<button class="go alt" id="g-new" data-act="toSetup">${t.newGame}</button></section></div>`;
   },
 
   // Deals the example trick card by card. Without this, everything is simply shown.

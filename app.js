@@ -106,27 +106,27 @@
   function setupScreen() {
     const s = setup, ed = Rules.EDITIONS[s.edition], max = Rules.maxRounds(s.edition, s.names.length);
     return `<header class="intro">${topBar()}<h1>${t.newGame}</h1></header>
-    <form class="card" id="setup" autocomplete="off">
+    <form class="card" id="setup" autocomplete="off"><div>
       <label class="field" for="edition">${t.edition}</label>
       <select id="edition">${Object.keys(Rules.EDITIONS).map(k => `<option value="${k}" ${k === s.edition ? 'selected' : ''}>${t.editions[k]}</option>`).join('')}</select>
       ${s.edition === 'junior' ? `<p class="note">${t.juniorNote}</p>` : ''}
       ${ed.cards.length ? `<fieldset><legend>${t.special}</legend><p class="note">${t.specialNote}</p><div class="chips">${ed.cards.map(c => chip('card-' + c, 'card', 0, c, s.cards.includes(c), t.cards[c][0])).join('')}</div>
         ${s.cards.includes('dragon') !== s.cards.includes('fairy') ? `<p class="note">${t.pairNote}</p>` : ''}${cardHelp(ed.cards)}</fieldset>` : ''}
-      <p class="lead">${t.intro}</p>
+      </div><div><p class="lead">${t.intro}</p>
       ${s.names.map((n, i) => `<div class="seat"><label for="name-${i}">${t.player(i + 1)}</label>
         <input id="name-${i}" data-name="${i}" maxlength="14" value="${esc(n)}">
         ${chip('deal-' + i, 'dealer', i, '', s.dealer === i, t.dealsFirst)}
         ${s.names.length > Rules.MIN_PLAYERS ? `<button type="button" id="rm-${i}" class="x" data-act="drop" data-i="${i}" aria-label="${t.removePlayer(i + 1)}">×</button>` : ''}</div>`).join('')}
       ${s.names.length < Rules.MAX_PLAYERS ? `<button type="button" id="add" class="soft" data-act="add">${t.addPlayer}</button>` : ''}
-      <div class="opt"><span>${t.rounds}<small>${t.fullGame(max)}</small></span>${stepper('rounds', 'rounds', 0, s.rounds, 1, max, t.rounds, '')}</div>
+      </div><div><div class="opt"><span>${t.rounds}<small>${t.fullGame(max)}</small></span>${stepper('rounds', 'rounds', 0, s.rounds, 1, max, t.rounds, '')}</div>
       <label class="opt" for="hook"><span>${t.hook}<small>${t.hookNote}</small></span><input type="checkbox" id="hook" ${s.hook ? 'checked' : ''}></label>
       <p class="hint" role="status">${esc(s.error)}</p>
       <button class="go" id="start">${t.start}</button>
       ${game ? `<button type="button" id="back" class="soft" data-act="toGame">${t.back}</button>` : ''}
-    </form>`;
+    </div></form>`;
   }
 
-  function roundScreen(scores) {
+  function roundScreen(scores, rest) {
     const i = game.rounds.length - 1, no = i + 1, r = game.rounds[i], bidding = r.phase === 'bid', count = game.players.length;
     const d = (game.dealer + i) % count, first = (d + 1) % count, places = Rules.places(scores), free = no - Rules.sum(r.won) - r.voids;
     const problem = bidding ? bidProblem(r, no) : wonProblem(r, no);
@@ -134,7 +134,7 @@
       <h1 id="round" aria-label="${t.progress(no, game.total)}">${t.roundNo(no)}</h1>
       <p class="now-trump${r.trump ? '' : ' open'}">${r.trump ? (r.trump === 'none' ? t.noTrump : `${t.trump}: ${t.colors[r.trump]}`) : t.pickTrump}</p>
       <div class="way" aria-hidden="true">${Array.from({ length: game.total }, (_, k) => `<i class="${k < i ? 'done' : k === i ? 'here' : ''}"></i>`).join('')}<b>${no}/${game.total}</b></div></div>${trumpPicker(r.trump, 'trump')}</header>
-    <section class="card"><h2 class="with-round">${bidding ? t.predictions : t.tricksWon}<span>${t.roundNo(no)}</span></h2>
+    <div class="board"><section class="card play"><h2 class="with-round">${bidding ? t.predictions : t.tricksWon}<span>${t.roundNo(no)}</span></h2>
       ${game.players.map((n, p) => { const said = Rules.finalBid(r, p); return `<div class="row"><div class="who"><b>${esc(n)}</b>
         <small>${[t.points(num(scores[p])), i && t.place(places[p])].filter(Boolean).join(' · ')}</small>${p === d ? role('deals') : p === first ? role('starts') : ''}</div>
         ${bidding ? '' : `<span class="said ${r.won[p] === said ? 'hit' : ''}"><small>${t.said}</small> ${said}</span>`}
@@ -143,19 +143,19 @@
       <p class="hint" role="status">${esc(problem || (bidding ? t.total(Rules.sum(r.bids), no) : t.allOut))}</p>
       <button class="go" id="next" data-act="next" ${problem ? 'disabled' : ''}>${bidding ? t.lock : no === game.total ? t.finish : t.scoreRound}</button>
       ${bidding ? '' : `<button class="soft" id="rebid" data-act="rebid">${t.rebid}</button>`}${cardHelp(game.cards)}
-    </section>`;
+    </section>${rest}</div>`;
   }
 
   const leaders = (g, scores) => g.players.filter((_, i) => scores[i] === Math.max(...scores));
 
-  function endScreen(scores) {
+  function endScreen(scores, rest) {
     const places = Rules.places(scores), order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
     return `<header class="intro">${topBar()}<h1>${esc(t.wins(leaders(game, scores)))}</h1></header>
-      <section class="card"><h2>${t.final}</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b>${esc(game.players[p])}</b></div><span class="big">${num(scores[p])}</span></div>`).join('')}
-      <button class="go" id="again" data-act="toSetup">${t.again}</button></section>`;
+      <div class="board ended"><section class="card play"><h2>${t.final}</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b>${esc(game.players[p])}</b></div><span class="big">${num(scores[p])}</span></div>`).join('')}
+      <button class="go" id="again" data-act="toSetup">${t.again}</button></section>${rest}</div>`;
   }
 
-  const awards = () => { const list = Stats.awards(game); return !list.length ? '' : `<section class="card" id="awards"><h2>${t.awards}</h2><ul class="awards">${list.map((a, i) => {
+  const awards = () => { const list = Stats.awards(game); return !list.length ? '' : `<section class="card prizes" id="awards"><h2>${t.awards}</h2><ul class="awards">${list.map((a, i) => {
     const [name, why] = t.award[a.key];
     return `<li style="--n:${i}">${Stats.icon(a.key)}<div><small>${name}</small><b>${esc(a.who.join(', '))}</b><span>${why(a)}</span></div></li>`;
   }).join('')}</ul></section>`; };
@@ -164,9 +164,9 @@
     const games = store.games.filter(isDone), show = v => (v === null ? '–' : num(v));
     return `<header class="intro">${topBar()}<h1>${t.stats}</h1></header>
       <section class="card"><p class="note">${games.length ? t.statsNote(games.length) : t.noStats}</p>
-      ${Stats.records(games).map(r => { const pct = Math.round(r.rate * 100); return `<article class="record"><h3>${esc(r.name)}</h3><p>${t.wins2(r.wins, r.games)}</p>
+      <div class="records">${Stats.records(games).map(r => { const pct = Math.round(r.rate * 100); return `<article class="record"><h3>${esc(r.name)}</h3><p>${t.wins2(r.wins, r.games)}</p>
         <div class="rate"><span>${t.rate}</span><b>${pct}${lang === 'de' ? ' ' : ''}%</b><div class="meter"><i style="width:${pct}%"></i></div><small>${t.hitsOf(r.hits, r.rounds)}</small></div>
-        <dl class="nums"><div><dd>${show(r.average)}</dd><dt>${t.average}</dt></div><div><dd>${show(r.best)}</dd><dt>${t.best}</dt></div><div><dd>${r.streak}</dd><dt>${t.streakLong}</dt></div></dl></article>`; }).join('')}
+        <dl class="nums"><div><dd>${show(r.average)}</dd><dt>${t.average}</dt></div><div><dd>${show(r.best)}</dd><dt>${t.best}</dt></div><div><dd>${r.streak}</dd><dt>${t.streakLong}</dt></div></dl></article>`; }).join('')}</div>
       <button class="go" id="s-back" data-act="goBack">${t.back}</button></section>`;
   }
 
@@ -175,7 +175,7 @@
     ${view === 'stats' ? '' : `<button class="go alt" id="${p}stats" data-act="toStats">${t.stats}</button>`}<button class="go alt" id="${p}share" data-act="share">${t.share}</button></div>
     <p class="shared" role="status">${shared}</p>`;
 
-  const graph = totals => (totals.length < 2 ? '' : `<section class="card"><h2>${t.graph}</h2><p class="note">${t.graphNote}</p>
+  const graph = totals => (totals.length < 2 ? '' : `<section class="card graph"><h2>${t.graph}</h2><p class="note">${t.graphNote}</p>
     <svg id="chart" role="slider" tabindex="0" aria-label="${t.graph}" aria-valuemin="0"></svg><div id="readout"></div></section>`);
   function drawGraph() {
     const svg = document.getElementById('chart');
@@ -184,11 +184,11 @@
 
   function sheet(totals) {
     if (!totals.length) return '';
-    return `<section class="card"><h2>${t.sheet}</h2><p class="note">${t.sheetNote}</p><div class="scroll"><table>
+    return `<div class="sheet"><section class="card"><h2>${t.sheet}</h2><p class="note">${t.sheetNote}</p><div class="scroll"><table>
       <thead><tr><th scope="col">${t.rounds}</th>${game.players.map(n => `<th scope="col">${esc(n)}</th>`).join('')}</tr></thead>
       <tbody>${totals.map((row, i) => { const r = game.rounds[i]; return `<tr><th scope="row"><button id="ed-${i}" class="rn" data-act="edit" data-i="${i}" aria-label="${t.correct(i + 1)}, ${t.trump}: ${t.colors[r.trump]}"><i class="${r.trump}"></i>${i + 1}</button></th>${
         row.map((x, p) => { const bid = Rules.finalBid(r, p), g = Rules.points(game.edition, bid, r.won[p]); return `<td><b>${num(x)}</b><small class="${bid === r.won[p] ? 'up' : 'down'}">${signed(g)}</small><small>${t.of(r.won[p], bid)}</small></td>`; }).join('')}</tr>`; }).reverse().join('')}</tbody></table></div>
-      <p class="note">${t.sheetKey}</p></section>`;
+      <p class="note">${t.sheetKey}</p></section></div>`;
   }
 
   let cameFrom = 'home'; // where Back leads from the rules and the stats
@@ -202,13 +202,13 @@
     const date = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' });
     const all = [...store.games].sort((a, b) => b.updated - a.updated), last = all.find(g => !isDone(g));
     return `<header class="intro home"><img src="logo.svg" alt="" width="112" height="105"><h1>${t.title}</h1></header>
-      <section class="card">${last ? `<button class="go two" id="carry-on" data-act="open" data-v="${last.id}">${t.carryOn}<small>${esc(last.players.join(', '))} · ${t.progress(last.rounds.length, last.total)}</small></button>` : ''}
+      <div class="board"><section class="card play">${last ? `<button class="go two" id="carry-on" data-act="open" data-v="${last.id}">${t.carryOn}<small>${esc(last.players.join(', '))} · ${t.progress(last.rounds.length, last.total)}</small></button>` : ''}
         <button class="go${last ? ' alt' : ''}" id="new" data-act="toSetup">${t.newGame}</button>${quick('')}${langPicker()}</section>
       ${all.length ? `<section class="card"><h2>${t.saved}</h2><p class="note">${t.savedNote}</p>
       ${all.map(g => { const s = scoresOf(g), done = isDone(g), top = t.points(num(Math.max(...s))); return `<div class="saved"><button id="open-${g.id}" class="open" data-act="open" data-v="${g.id}">
         <b>${esc(g.players.join(', '))}</b><small>${date.format(g.updated)} · ${t.editions[g.edition]}</small>
         <span>${esc(done ? t.won2(leaders(g, s), top) : t.progress(g.rounds.length, g.total) + (g.rounds.length > 1 ? ' · ' + t.leads(leaders(g, s), top) : ''))}</span></button>
-        <button id="del-${g.id}" class="x" data-act="askRemove" data-v="${g.id}" aria-label="${esc(t.remove + ': ' + g.players.join(', '))}">×</button></div>`; }).join('')}</section>` : ''}`;
+        <button id="del-${g.id}" class="x" data-act="askRemove" data-v="${g.id}" aria-label="${esc(t.remove + ': ' + g.players.join(', '))}">×</button></div>`; }).join('')}</section>` : ''}</div>`;
   }
 
   // ---- dialogs ------------------------------------------------------------
@@ -232,9 +232,11 @@
     let color = UNSET;
     if (view === 'game' && game) {
       const totals = Rules.totals(game), scores = totals.at(-1) ?? game.players.map(() => 0), r = game.rounds.at(-1);
-      app.innerHTML = (isDone(game) ? endScreen(scores) + awards() : roundScreen(scores)) + graph(totals) + sheet(totals);
+      const rest = graph(totals) + sheet(totals);
+      app.innerHTML = isDone(game) ? endScreen(scores, awards() + rest) : roundScreen(scores, rest);
       if (!isDone(game) && r.trump) color = COLORS[r.trump];
     } else app.innerHTML = view === 'setup' ? setupScreen() : view === 'guide' ? guideScreen() : view === 'stats' ? statsScreen() : homeScreen();
+    app.dataset.view = view;
     drawGraph();
     if (saveFailed) app.insertAdjacentHTML('beforeend', `<p class="warn" role="alert">${t.notSaving}</p>`);
     if (helpOpen && document.getElementById('help')) document.getElementById('help').open = true;

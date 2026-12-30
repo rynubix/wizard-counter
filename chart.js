@@ -22,7 +22,7 @@ const Chart = {
 
   draw(svg, readout, names, totals, t, esc, num) {
     const rows = [names.map(() => 0), ...totals], last = rows.length - 1, at = Math.min(Chart.at ?? last, last);
-    const w = svg.clientWidth, h = 292, top = 12, bottom = 226, strip = 258;
+    const w = svg.clientWidth, h = svg.clientHeight, top = 12, bottom = h - 66, strip = h - 34;
     if (!w) return;
     const longest = Math.max(...names.map(n => n.length)), right = Math.max(78, Math.min(w * 0.3, 18 + longest * 8)), left = 38, all = rows.flat();
     const step = Chart.step(Math.max(...all) - Math.min(...all) || 1);
