@@ -1,215 +1,298 @@
 {
-  const KEY = 'wizard-score-v1';
-  const TRUMPS = {
-    red: ['Red', '#b92b27'], blue: ['Blue', '#1c57a5'], green: ['Green', '#23703f'],
-    yellow: ['Yellow', '#f4bd1a'], none: ['None', '#4b4853'],
-  };
+  const KEY = 'wizard-score-v2', OLD_KEY = 'wizard-score-v1', LANG_KEY = 'wizard-lang';
+  const COLORS = { red: '#b92b27', blue: '#1c57a5', green: '#23703f', yellow: '#f4bd1a', none: '#4b4853' };
   const UNSET = '#3b2a5c';
   const app = document.getElementById('app'), dlg = document.getElementById('dlg');
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const signed = n => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
-  const num = n => (n < 0 ? '−' + -n : '' + n);
+  const num = n => (n < 0 ? '−' + -n : '' + n), signed = n => (n > 0 ? '+' : '') + num(n);
+  const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 
-  let state = load(), saveFailed = false;
-  let setup = null;  // the new-game form while it is open
-  let edit = null;   // { i, round } while an earlier round is being corrected
+  let lang = read(LANG_KEY) ?? (navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en');
+  if (!TEXT[lang]) lang = 'en';
+  let t = TEXT[lang];
+  const store = load();                 // { games: [...], current: id }
+  let game = store.games.find(g => g.id === store.current) ?? null;
+  let saveFailed = false;
+  let view = game ? 'game' : store.games.length ? 'games' : 'setup';
+  let setup = newSetup();
+  let dialog = null;                    // { kind: 'menu' | 'edit' | 'remove', ... }
 
+  // ---- storage ------------------------------------------------------------
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.players && s.rounds ? s : null; }
-    catch { return null; }
+    try { const s = JSON.parse(read(KEY)); if (Array.isArray(s?.games)) return s; } catch { /* start fresh */ }
+    try { // the first version kept a single game
+      const o = JSON.parse(read(OLD_KEY));
+      if (o?.players && o.rounds) {
+        const now = Date.now();
+        return { games: [{ ...o, id: 'g' + now, started: now, updated: now, edition: 'classic', cards: [] }], current: 'g' + now };
+      }
+    } catch { /* start fresh */ }
+    return { games: [], current: null };
   }
-  function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; }
-    catch { saveFailed = true; }
+  const save = () => { store.current = game?.id ?? null; saveFailed = !write(KEY, JSON.stringify(store)); };
+
+  function newSetup() {
+    const old = game ?? store.games.reduce((a, g) => (!a || g.updated > a.updated ? g : a), null);
+    return {
+      names: old ? [...old.players] : ['', '', '', ''], dealer: 0, edition: old?.edition ?? 'classic', cards: old ? [...old.cards] : [],
+      rounds: old?.total ?? 15, hook: old?.hook ?? false, error: '',
+    };
   }
-  const newSetup = old => ({
-    names: old ? [...old.players] : ['', '', '', ''], dealer: 0,
-    rounds: old ? old.total : 15, hook: old ? old.hook : false, error: '',
+  const newRound = (g, no) => ({
+    trump: Rules.noCardLeft(g.edition, g.cards, g.players.length, no) ? 'none' : null,
+    bids: Array(g.players.length).fill(null), won: Array(g.players.length).fill(0), voids: 0, cloud: null, phase: 'bid',
   });
-  const newRound = (players, no) => ({
-    trump: Rules.noCardLeft(players, no) ? 'none' : null,
-    bids: Array(players).fill(null), won: Array(players).fill(0), phase: 'bid',
-  });
-  const dealerOf = i => (state.dealer + i) % state.players.length;
-  const list = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+  const isDone = g => g.rounds.at(-1).phase === 'done';
+  const scoresOf = g => Rules.totals(g).at(-1) ?? g.players.map(() => 0);
+  const bombs = () => game.cards.includes('bomb'), grails = () => game.cards.includes('grail') && game.cards.includes('excalibur');
+  const canVoid = () => bombs() || grails();
 
   // ---- pieces -------------------------------------------------------------
-  const trumpPicker = (current, act) => `<div class="trumps" role="group" aria-label="Trump color">${
-    Object.entries(TRUMPS).map(([k, [name]]) =>
-      `<button id="${act}-${k}" class="t ${k}" data-act="${act}" data-v="${k}" aria-pressed="${current === k}"><i></i>${name}</button>`).join('')}</div>`;
+  const trumpPicker = (current, act) => `<div class="trumps" role="group" aria-label="${t.trump}">${
+    Object.keys(COLORS).map(k => `<button id="${act}-${k}" class="t ${k}" data-act="${act}" data-v="${k}" aria-pressed="${current === k}"><i></i>${t.colors[k]}</button>`).join('')}</div>`;
 
-  const stepper = (id, act, i, value, max, name, what) => `<div class="step">
-    <button id="${id}-m" data-act="${act}" data-i="${i}" data-v="-1" aria-label="${esc(name)}: one ${what} fewer" ${value === 0 ? 'disabled' : ''}>−</button>
+  const stepper = (id, act, i, value, min, max, name, what) => `<div class="step">
+    <button type="button" id="${id}-m" data-act="${act}" data-i="${i}" data-v="-1" aria-label="${esc(t.fewer(name, what))}" ${value !== null && value <= min ? 'disabled' : ''}>−</button>
     <output aria-label="${esc(name)}, ${what}">${value ?? '–'}</output>
-    <button id="${id}-p" data-act="${act}" data-i="${i}" data-v="1" aria-label="${esc(name)}: one ${what} more" ${value !== null && value >= max ? 'disabled' : ''}>+</button></div>`;
+    <button type="button" id="${id}-p" data-act="${act}" data-i="${i}" data-v="1" aria-label="${esc(t.more(name, what))}" ${value !== null && value >= max ? 'disabled' : ''}>+</button></div>`;
 
-  // What still stops this round from moving on; '' when it is ready.
+  const chip = (id, act, i, v, on, label, off) => `<button type="button" id="${id}" class="chip" data-act="${act}" data-i="${i}" data-v="${v}" aria-pressed="${on}" ${off ? 'disabled' : ''}>${esc(label)}</button>`;
+
+  const cardHelp = cards => !cards.length ? '' : `<details id="help"><summary>${t.whatCards}</summary><dl>${cards.map(c => {
+    const [name, played, turned] = t.cards[c];
+    return `<dt>${name}</dt><dd>${played}${turned ? `<small>${t.turned}${turned}</small>` : ''}</dd>`;
+  }).join('')}</dl></details>`;
+
+  const langPicker = () => `<div class="langs" role="group" aria-label="${t.language}">${
+    [['en', 'English'], ['de', 'Deutsch']].map(([k, n]) => `<button type="button" lang="${k}" id="lang-${k}" class="chip" data-act="lang" data-v="${k}" aria-pressed="${lang === k}">${n}</button>`).join('')}</div>`;
+
+  // What the Bomb and the Cloud did in a round. p is the id and action prefix.
+  const extras = (r, no, p) => (canVoid() ? `<div class="row"><div class="who"><b>${t.voids}</b><small>${[bombs() && t.voidsBomb, grails() && t.voidsGrail].filter(Boolean).join(' · ')}</small></div>
+      ${stepper(p + 'void', p + 'void', 0, r.voids, 0, r.voids + Math.max(0, no - Rules.sum(r.won) - r.voids), t.voids, '')}</div>` : '')
+    + (game.cards.includes('cloud') ? `<div class="cloud"><b>${t.cloud}</b><div class="chips">${chip(p + 'cl-x', p + 'cloud', -1, '', !r.cloud, t.nobody)}${
+      game.players.map((n, i) => chip(p + 'cl-' + i, p + 'cloud', i, '', r.cloud?.p === i, n)).join('')}</div>${
+      r.cloud ? `<div class="chips"><span>${esc(t.cloudBy(game.players[r.cloud.p]))}</span><span class="pm">${[-1, 1].map(d => chip(p + 'cd' + d, p + 'cloudby', 0, d, r.cloud.d === d, signed(d), r.bids[r.cloud.p] + d < 0)).join('')}</span></div>` : ''}</div>` : '');
+
+  // What still stops a round from moving on; '' when it is ready.
   function bidProblem(r, no) {
-    if (!r.trump) return 'Pick the trump color';
-    const open = state.players.filter((_, i) => r.bids[i] === null);
-    if (open.length) return 'Still to predict: ' + list(open);
-    if (state.hook && Rules.sum(r.bids) === no) return `Predictions can't add up to ${no}. The dealer has to change theirs.`;
-    return '';
+    if (!r.trump) return t.needTrump;
+    const open = game.players.filter((_, i) => r.bids[i] === null);
+    if (open.length) return t.toPredict(open);
+    return game.hook && Rules.sum(r.bids) === no ? t.hookBroken(no) : '';
   }
   function wonProblem(r, no) {
-    const left = no - Rules.sum(r.won);
-    return left > 0 ? `${left} ${left === 1 ? 'trick' : 'tricks'} still to hand out` : left < 0 ? `${-left} too many tricks` : '';
+    const left = no - Rules.sum(r.won) - r.voids;
+    if (left) return left > 0 ? t.left(left) : t.over(-left);
+    return r.cloud && !r.cloud.d ? t.cloudOpen(game.players[r.cloud.p]) : '';
   }
 
   // ---- screens ------------------------------------------------------------
   function setupScreen() {
-    const s = setup, max = Rules.maxRounds(s.names.length);
-    return `<header class="intro"><h1>Wizard score companion</h1><p>Who is playing? List everyone in seating order, clockwise.</p></header>
+    const s = setup, ed = Rules.EDITIONS[s.edition], max = Rules.maxRounds(s.edition, s.names.length);
+    return `<header class="intro">${langPicker()}<h1>${t.title}</h1></header>
     <form class="card" id="setup" autocomplete="off">
-      ${s.names.map((n, i) => `<div class="seat"><label for="name-${i}">Player ${i + 1}</label>
+      <label class="field" for="edition">${t.edition}</label>
+      <select id="edition">${Object.keys(Rules.EDITIONS).map(k => `<option value="${k}" ${k === s.edition ? 'selected' : ''}>${t.editions[k]}</option>`).join('')}</select>
+      ${s.edition === 'junior' ? `<p class="note">${t.juniorNote}</p>` : ''}
+      ${ed.cards.length ? `<fieldset><legend>${t.special}</legend><p class="note">${t.specialNote}</p><div class="chips">${ed.cards.map(c => chip('card-' + c, 'card', 0, c, s.cards.includes(c), t.cards[c][0])).join('')}</div>
+        ${s.cards.includes('dragon') !== s.cards.includes('fairy') ? `<p class="note">${t.pairNote}</p>` : ''}${cardHelp(ed.cards)}</fieldset>` : ''}
+      <p class="lead">${t.intro}</p>
+      ${s.names.map((n, i) => `<div class="seat"><label for="name-${i}">${t.player(i + 1)}</label>
         <input id="name-${i}" data-name="${i}" maxlength="14" value="${esc(n)}">
-        <button type="button" id="deal-${i}" class="chip" data-act="dealer" data-i="${i}" aria-pressed="${s.dealer === i}">Deals first</button>
-        ${s.names.length > Rules.MIN_PLAYERS ? `<button type="button" id="rm-${i}" class="x" data-act="remove" data-i="${i}" aria-label="Remove player ${i + 1}">×</button>` : ''}</div>`).join('')}
-      ${s.names.length < Rules.MAX_PLAYERS ? '<button type="button" id="add" class="soft" data-act="add">Add a player</button>' : ''}
-      <div class="opt"><span>Rounds<small>The full game has ${max}</small></span>${stepper('rounds', 'rounds', 0, s.rounds, max, 'Game', 'round')}</div>
-      <label class="opt" for="hook"><span>Predictions may not add up<small>House rule: the dealer can't make the total match the tricks</small></span>
-        <input type="checkbox" id="hook" ${s.hook ? 'checked' : ''}></label>
+        ${chip('deal-' + i, 'dealer', i, '', s.dealer === i, t.dealsFirst)}
+        ${s.names.length > Rules.MIN_PLAYERS ? `<button type="button" id="rm-${i}" class="x" data-act="drop" data-i="${i}" aria-label="${t.removePlayer(i + 1)}">×</button>` : ''}</div>`).join('')}
+      ${s.names.length < Rules.MAX_PLAYERS ? `<button type="button" id="add" class="soft" data-act="add">${t.addPlayer}</button>` : ''}
+      <div class="opt"><span>${t.rounds}<small>${t.fullGame(max)}</small></span>${stepper('rounds', 'rounds', 0, s.rounds, 1, max, t.rounds, '')}</div>
+      <label class="opt" for="hook"><span>${t.hook}<small>${t.hookNote}</small></span><input type="checkbox" id="hook" ${s.hook ? 'checked' : ''}></label>
       <p class="hint" role="status">${esc(s.error)}</p>
-      <button class="go" id="start">Start the game</button>
-      ${state ? '<button type="button" id="back" class="soft" data-act="back">Back to the current game</button>' : ''}
+      <button class="go" id="start">${t.start}</button>
+      ${game ? `<button type="button" id="back" class="soft" data-act="toGame">${t.back}</button>` : ''}
+      ${store.games.length ? `<button type="button" id="to-games" class="soft" data-act="toGames">${t.saved}</button>` : ''}
     </form>`;
   }
 
   function roundScreen(scores) {
-    const i = state.rounds.length - 1, no = i + 1, r = state.rounds[i], bidding = r.phase === 'bid', d = dealerOf(i);
-    const problem = bidding ? bidProblem(r, no) : wonProblem(r, no), bidSum = Rules.sum(r.bids), diff = bidSum - no;
-    const mood = diff === 0 ? 'exactly as many as there are' : Math.abs(diff) + (diff > 0 ? ' too many' : ' too few');
-    const places = Rules.places(scores), first = (d + 1) % state.players.length;
-    return `<header><div class="bar"><p>Round <b>${no}</b> of ${state.total}</p><button id="menu" class="ghost" data-act="new">New game</button></div>
-      <p class="lab">Trump</p><h1>${r.trump ? (r.trump === 'none' ? 'No trump' : TRUMPS[r.trump][0]) : 'Pick a color'}</h1>${trumpPicker(r.trump, 'trump')}</header>
-    <section class="card"><h2>${bidding ? 'Predictions' : 'Tricks won'}</h2>
-      ${state.players.map((n, p) => `<div class="row"><div class="who"><b>${esc(n)}</b>
-        <small>${num(scores[p])} points${i ? `, place ${places[p]}` : ''}${p === d ? ' · deals' : p === first && bidding ? ' · predicts first' : ''}</small></div>
-        ${bidding ? '' : `<span class="said ${r.won[p] === r.bids[p] ? 'hit' : ''}"><small>said</small> ${r.bids[p]}</span>`}
-        ${stepper('p' + p, bidding ? 'bid' : 'won', p, bidding ? r.bids[p] : r.won[p], bidding ? no : r.won[p] + Math.max(0, no - Rules.sum(r.won)), n, 'trick')}</div>`).join('')}
-      <p class="hint" role="status">${problem ? esc(problem) : bidding ? `${bidSum} predicted for ${no} ${no === 1 ? 'trick' : 'tricks'}: ${mood}` : 'All tricks are handed out'}</p>
-      <button class="go" id="next" data-act="next" ${problem ? 'disabled' : ''}>${bidding ? 'Lock predictions' : no === state.total ? 'Finish the game' : 'Score this round'}</button>
-      ${bidding ? '' : '<button class="soft" id="rebid" data-act="rebid">Change predictions</button>'}
+    const i = game.rounds.length - 1, no = i + 1, r = game.rounds[i], bidding = r.phase === 'bid', count = game.players.length;
+    const d = (game.dealer + i) % count, first = (d + 1) % count, places = Rules.places(scores), free = no - Rules.sum(r.won) - r.voids;
+    const problem = bidding ? bidProblem(r, no) : wonProblem(r, no);
+    return `<header class="table"><div class="bar"><p>${t.round(no, game.total)}</p><button id="menu" class="ghost" data-act="menu">${t.menu}</button></div>
+      <p class="lab">${t.trump}</p><h1>${r.trump ? (r.trump === 'none' ? t.noTrump : t.colors[r.trump]) : t.pick}</h1>${trumpPicker(r.trump, 'trump')}</header>
+    <section class="card"><h2>${bidding ? t.predictions : t.tricksWon}</h2>
+      ${game.players.map((n, p) => { const said = Rules.finalBid(r, p); return `<div class="row"><div class="who"><b>${esc(n)}</b>
+        <small>${[t.points(num(scores[p])), i && t.place(places[p]), p === d ? t.deals : p === first && bidding && t.predictsFirst].filter(Boolean).join(' · ')}</small></div>
+        ${bidding ? '' : `<span class="said ${r.won[p] === said ? 'hit' : ''}"><small>${t.said}</small> ${said}</span>`}
+        ${bidding ? stepper('p' + p, 'bid', p, r.bids[p], 0, no, n, t.predicted) : stepper('p' + p, 'won', p, r.won[p], 0, r.won[p] + Math.max(0, free), n, t.won)}</div>`; }).join('')}
+      ${bidding ? '' : extras(r, no, '')}
+      <p class="hint" role="status">${esc(problem || (bidding ? t.total(Rules.sum(r.bids), no) : t.allOut))}</p>
+      <button class="go" id="next" data-act="next" ${problem ? 'disabled' : ''}>${bidding ? t.lock : no === game.total ? t.finish : t.scoreRound}</button>
+      ${bidding ? '' : `<button class="soft" id="rebid" data-act="rebid">${t.rebid}</button>`}${cardHelp(game.cards)}
     </section>`;
   }
 
+  const leaders = (g, scores) => g.players.filter((_, i) => scores[i] === Math.max(...scores));
+
   function endScreen(scores) {
-    const places = Rules.places(scores), win = state.players.filter((_, i) => places[i] === 1);
-    const order = scores.map((s, i) => i).sort((a, b) => scores[b] - scores[a]);
-    return `<header class="intro"><h1>${esc(list(win))} ${win.length > 1 ? 'win' : 'wins'}</h1></header>
-      <section class="card"><h2>Final scores</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b>${esc(state.players[p])}</b></div><span class="big">${num(scores[p])}</span></div>`).join('')}
-      <button class="go" id="again" data-act="again">Play again</button></section>`;
+    const places = Rules.places(scores), order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
+    return `<header class="intro"><div class="bar"><p>${t.editions[game.edition]}</p><button id="menu" class="ghost" data-act="menu">${t.menu}</button></div><h1>${esc(t.wins(leaders(game, scores)))}</h1></header>
+      <section class="card"><h2>${t.final}</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b>${esc(game.players[p])}</b></div><span class="big">${num(scores[p])}</span></div>`).join('')}
+      <button class="go" id="again" data-act="toSetup">${t.again}</button></section>`;
   }
 
   function sheet(totals) {
     if (!totals.length) return '';
-    return `<section class="card"><h2>Score sheet</h2><p class="note">Tap a round number to correct it.</p><div class="scroll"><table>
-      <thead><tr><th scope="col">Round</th>${state.players.map(n => `<th scope="col">${esc(n)}</th>`).join('')}</tr></thead>
-      <tbody>${totals.map((t, i) => { const r = state.rounds[i]; return `<tr><th scope="row"><button id="ed-${i}" class="rn" data-act="edit" data-i="${i}" aria-label="Correct round ${i + 1}, trump ${TRUMPS[r.trump][0]}"><i class="${r.trump}"></i>${i + 1}</button></th>${
-        t.map((x, p) => { const g = Rules.points(r.bids[p], r.won[p]); return `<td><b>${num(x)}</b><small class="${g > 0 ? 'up' : 'down'}">${signed(g)}</small><small>${r.won[p]} of ${r.bids[p]}</small></td>`; }).join('')}</tr>`; }).reverse().join('')}</tbody></table></div>
-      <p class="note">Each box: total, points this round, then tricks won of tricks predicted.</p></section>`;
+    return `<section class="card"><h2>${t.sheet}</h2><p class="note">${t.sheetNote}</p><div class="scroll"><table>
+      <thead><tr><th scope="col">${t.rounds}</th>${game.players.map(n => `<th scope="col">${esc(n)}</th>`).join('')}</tr></thead>
+      <tbody>${totals.map((row, i) => { const r = game.rounds[i]; return `<tr><th scope="row"><button id="ed-${i}" class="rn" data-act="edit" data-i="${i}" aria-label="${t.correct(i + 1)}, ${t.trump}: ${t.colors[r.trump]}"><i class="${r.trump}"></i>${i + 1}</button></th>${
+        row.map((x, p) => { const bid = Rules.finalBid(r, p), g = Rules.points(game.edition, bid, r.won[p]); return `<td><b>${num(x)}</b><small class="${bid === r.won[p] ? 'up' : 'down'}">${signed(g)}</small><small>${t.of(r.won[p], bid)}</small></td>`; }).join('')}</tr>`; }).reverse().join('')}</tbody></table></div>
+      <p class="note">${t.sheetKey}</p></section>`;
   }
 
-  function editDialog() {
-    const { i, round: r } = edit, no = i + 1, problem = bidProblem(r, no) || wonProblem(r, no);
-    return `<h2 id="dlg-title">Correct round ${no}</h2>${trumpPicker(r.trump, 'e-trump')}
-      <div class="pair head"><span>Predicted</span><span>Won</span></div>
-      ${state.players.map((n, p) => `<div class="pair"><b>${esc(n)}</b>${stepper('eb' + p, 'e-bid', p, r.bids[p], no, n, 'predicted trick')}${stepper('ew' + p, 'e-won', p, r.won[p], no, n, 'won trick')}</div>`).join('')}
-      <p class="hint" role="status">${esc(problem)}</p>
-      <button class="go" id="e-save" data-act="e-save" ${problem ? 'disabled' : ''}>Save round ${no}</button><button class="soft" id="e-close" data-act="close">Cancel</button>`;
+  function gamesScreen() {
+    const date = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' });
+    const all = [...store.games].sort((a, b) => b.updated - a.updated);
+    return `<header class="intro">${langPicker()}<h1>${t.saved}</h1><p>${all.length ? t.savedNote : t.noSaved}</p></header>
+      <section class="card"><button class="go" id="new" data-act="toSetup">${t.newGame}</button>
+      ${all.map(g => { const s = scoresOf(g), done = isDone(g), top = t.points(num(Math.max(...s))); return `<div class="saved"><button id="open-${g.id}" class="open" data-act="open" data-v="${g.id}">
+        <b>${esc(g.players.join(', '))}</b><small>${date.format(g.updated)} · ${t.editions[g.edition]}</small>
+        <span>${esc(done ? t.won2(leaders(g, s), top) : t.progress(g.rounds.length, g.total) + (g.rounds.length > 1 ? ' · ' + t.leads(leaders(g, s), top) : ''))}</span></button>
+        <button id="del-${g.id}" class="x" data-act="askRemove" data-v="${g.id}" aria-label="${esc(t.remove + ': ' + g.players.join(', '))}">×</button></div>`; }).join('')}
+      ${game ? `<button id="back" class="soft" data-act="toGame">${t.back}</button>` : ''}</section>`;
   }
+
+  // ---- dialogs ------------------------------------------------------------
+  const dialogs = {
+    menu: () => `<h2 id="dlg-title">${t.menu}</h2>${langPicker()}<button class="go" id="m-new" data-act="toSetup">${t.newGame}</button>
+      <button class="go" id="m-saved" data-act="toGames">${t.saved}</button><button class="soft" id="m-close" data-act="close">${t.close}</button>`,
+    remove: () => `<h2 id="dlg-title">${t.removeAsk}</h2><p><b>${esc(store.games.find(g => g.id === dialog.id).players.join(', '))}</b><br>${t.removeNote}</p>
+      <button class="go" id="r-yes" data-act="remove">${t.removeYes}</button><button class="soft" id="r-no" data-act="close">${t.cancel}</button>`,
+    edit() {
+      const { i, round: r } = dialog, no = i + 1, problem = bidProblem(r, no) || wonProblem(r, no);
+      return `<h2 id="dlg-title">${t.correct(no)}</h2>${trumpPicker(r.trump, 'e-trump')}
+        <div class="pair head"><span>${t.predicted}</span><span>${t.won}</span></div>
+        ${game.players.map((n, p) => `<div class="pair"><b>${esc(n)}</b>${stepper('eb' + p, 'e-bid', p, r.bids[p], 0, no, n, t.predicted)}${stepper('ew' + p, 'e-won', p, r.won[p], 0, no, n, t.won)}</div>`).join('')}
+        ${extras(r, no, 'e-')}<p class="hint" role="status">${esc(problem)}</p>
+        <button class="go" id="e-save" data-act="e-save" ${problem ? 'disabled' : ''}>${t.saveRound(no)}</button><button class="soft" id="e-close" data-act="close">${t.cancel}</button>`;
+    },
+  };
 
   function render() {
-    const focus = document.activeElement?.id;
-    let color = UNSET, dark = false;
-    if (setup || !state) { setup ??= newSetup(state); app.innerHTML = setupScreen(); }
-    else {
-      const totals = Rules.totals(state.rounds, state.players.length);
-      const scores = totals.at(-1) ?? state.players.map(() => 0), r = state.rounds.at(-1);
-      app.innerHTML = (r.phase === 'done' ? endScreen(scores) : roundScreen(scores)) + sheet(totals)
-        + (saveFailed ? '<p class="warn" role="alert">This browser is not saving the game. Keep this page open until you finish.</p>' : '');
-      if (r.phase !== 'done' && r.trump) { color = TRUMPS[r.trump][1]; dark = r.trump === 'yellow'; }
-    }
-    if (edit) dlg.innerHTML = editDialog();
-    document.body.style.setProperty('--field', color);
-    document.body.classList.toggle('bright', dark);
+    const focus = document.activeElement?.id, helpOpen = document.getElementById('help')?.open;
+    let color = UNSET;
+    if (view === 'game' && game) {
+      const totals = Rules.totals(game), scores = totals.at(-1) ?? game.players.map(() => 0), r = game.rounds.at(-1);
+      app.innerHTML = (isDone(game) ? endScreen(scores) : roundScreen(scores)) + sheet(totals);
+      if (!isDone(game) && r.trump) color = COLORS[r.trump];
+    } else app.innerHTML = view === 'games' ? gamesScreen() : setupScreen();
+    if (saveFailed) app.insertAdjacentHTML('beforeend', `<p class="warn" role="alert">${t.notSaving}</p>`);
+    if (helpOpen && document.getElementById('help')) document.getElementById('help').open = true;
+    if (dialog) dlg.innerHTML = dialogs[dialog.kind]();
+    if (dialog && !dlg.open) dlg.showModal();
+    if (!dialog && dlg.open) dlg.close();
+    document.documentElement.lang = lang;
+    document.title = t.title;
+    document.documentElement.style.setProperty('--field', color);
+    document.body.classList.toggle('bright', color === COLORS.yellow);
     document.querySelector('meta[name=theme-color]').content = color;
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   }
 
   // ---- actions ------------------------------------------------------------
-  const clamp = (n, max) => Math.min(max, Math.max(0, n));
+  const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
   // From "not said yet", minus means 0 and plus means 1.
-  const bump = (v, by, max) => (v === null ? (by > 0 ? Math.min(1, max) : 0) : clamp(v + by, max));
-  const close = () => { edit = null; dlg.close(); };
+  const bump = (v, by, max) => (v === null ? (by > 0 ? 1 : 0) : clamp(v + by, 0, max));
+  const go = to => { view = to; dialog = null; scrollTo(0, 0); };
+  const now = () => game.rounds.at(-1);
+  // Runs a setup change and keeps a full-length game full-length.
+  function refit(change) {
+    const max = () => Rules.maxRounds(setup.edition, setup.names.length), full = setup.rounds === max();
+    change();
+    setup.rounds = full ? max() : Math.min(setup.rounds, max());
+  }
+  // The same changes work on the round being played and on the one being corrected.
+  const roundActions = (prefix, round, no) => ({
+    [prefix + 'trump']: (_, v) => { round().trump = v; },
+    [prefix + 'bid'](i, v) {
+      const r = round(); r.bids[i] = bump(r.bids[i], +v, no());
+      if (r.cloud?.p === i && Rules.finalBid(r, i) < 0) r.cloud.d = null;
+    },
+    [prefix + 'won']: (i, v) => { const r = round(); r.won[i] = clamp(r.won[i] + +v, 0, no()); },
+    [prefix + 'void']: (_, v) => { const r = round(); r.voids = clamp(r.voids + +v, 0, no()); },
+    [prefix + 'cloud']: i => { round().cloud = i < 0 ? null : { p: i, d: null }; },
+    [prefix + 'cloudby']: (_, v) => { round().cloud.d = +v; },
+  });
 
   const actions = {
+    lang(_, v) { lang = v; t = TEXT[v]; write(LANG_KEY, v); },
     dealer: i => { setup.dealer = i; },
-    add() {
-      const full = setup.rounds === Rules.maxRounds(setup.names.length);
-      setup.names.push(''); fitRounds(full);
-    },
-    remove(i) {
-      const full = setup.rounds === Rules.maxRounds(setup.names.length);
+    card: (_, v) => { setup.cards = Rules.EDITIONS[setup.edition].cards.filter(c => setup.cards.includes(c) !== (c === v)); },
+    add: () => refit(() => setup.names.push('')),
+    drop: i => refit(() => {
       setup.names.splice(i, 1);
       if (setup.dealer > i || setup.dealer >= setup.names.length) setup.dealer--;
-      fitRounds(full);
+    }),
+    rounds: (_, v) => { setup.rounds = clamp(setup.rounds + +v, 1, Rules.maxRounds(setup.edition, setup.names.length)); },
+    toGame: () => go('game'),
+    toGames: () => go('games'),
+    toSetup() { setup = newSetup(); go('setup'); },
+    open(_, id) { game = store.games.find(g => g.id === id); save(); go('game'); },
+    menu: () => { dialog = { kind: 'menu' }; },
+    close: () => { dialog = null; },
+    askRemove: (_, id) => { dialog = { kind: 'remove', id }; },
+    remove() {
+      store.games = store.games.filter(g => g.id !== dialog.id);
+      if (game?.id === dialog.id) game = null;
+      dialog = null; save();
     },
-    rounds: (_, v) => { setup.rounds = Math.max(1, clamp(setup.rounds + +v, Rules.maxRounds(setup.names.length))); },
-    back: () => { setup = null; },
-    trump: (_, v) => { state.rounds.at(-1).trump = v; },
-    bid: (i, v) => { const r = state.rounds.at(-1); r.bids[i] = bump(r.bids[i], +v, state.rounds.length); },
-    won: (i, v) => { const r = state.rounds.at(-1); r.won[i] = clamp(r.won[i] + +v, state.rounds.length); },
-    rebid: () => { state.rounds.at(-1).phase = 'bid'; },
+    edit: i => { dialog = { kind: 'edit', i, round: { voids: 0, cloud: null, ...structuredClone(game.rounds[i]) } }; },
+    'e-save'() { game.rounds[dialog.i] = dialog.round; dialog = null; },
+    rebid: () => { now().phase = 'bid'; now().cloud = null; },
     next() {
-      const r = state.rounds.at(-1), no = state.rounds.length;
+      const r = now(), no = game.rounds.length;
       if (r.phase === 'bid') { if (!bidProblem(r, no)) r.phase = 'play'; }
       else if (r.phase === 'play' && !wonProblem(r, no)) {
         r.phase = 'done';
-        if (no < state.total) state.rounds.push(newRound(state.players.length, no + 1));
+        if (no < game.total) game.rounds.push(newRound(game, no + 1));
       }
       scrollTo(0, 0);
     },
-    new() {
-      dlg.innerHTML = `<h2 id="dlg-title">Start a new game?</h2><p>The current game stays until you press “Start the game”.</p>
-        <button class="go" id="n-yes" data-act="again">Set up a new game</button><button class="soft" id="n-no" data-act="close">Keep playing</button>`;
-      dlg.showModal();
-    },
-    again() { close(); setup = newSetup(state); scrollTo(0, 0); },
-    edit(i) { edit = { i, round: structuredClone(state.rounds[i]) }; dlg.innerHTML = editDialog(); dlg.showModal(); },
-    'e-trump': (_, v) => { edit.round.trump = v; },
-    'e-bid': (i, v) => { edit.round.bids[i] = bump(edit.round.bids[i], +v, edit.i + 1); },
-    'e-won': (i, v) => { edit.round.won[i] = clamp(edit.round.won[i] + +v, edit.i + 1); },
-    'e-save'() { state.rounds[edit.i] = edit.round; close(); },
-    close,
+    ...roundActions('', now, () => game.rounds.length),
+    ...roundActions('e-', () => dialog.round, () => dialog.i + 1),
   };
-  function fitRounds(full) {
-    const max = Rules.maxRounds(setup.names.length);
-    setup.rounds = full ? max : Math.min(setup.rounds, max);
-  }
+  const CHANGES_GAME = ['trump', 'bid', 'won', 'void', 'cloud', 'cloudby', 'rebid', 'next', 'e-save'];
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     actions[b.dataset.act](+b.dataset.i, b.dataset.v);
-    if (state) save();
+    if (CHANGES_GAME.includes(b.dataset.act)) { game.updated = Date.now(); save(); }
     render();
   });
   document.addEventListener('input', e => {
     if (e.target.dataset.name) setup.names[e.target.dataset.name] = e.target.value;
     if (e.target.id === 'hook') setup.hook = e.target.checked;
+    if (e.target.id === 'edition') {
+      refit(() => { setup.edition = e.target.value; setup.cards = Rules.startCards(setup.edition); });
+      render();
+    }
   });
   document.addEventListener('submit', e => {
     e.preventDefault();
-    const names = setup.names.map((n, i) => n.trim() || `Player ${i + 1}`);
-    if (new Set(names.map(n => n.toLowerCase())).size < names.length) setup.error = 'Two players have the same name';
+    const names = setup.names.map((n, i) => n.trim() || t.player(i + 1));
+    if (new Set(names.map(n => n.toLowerCase())).size < names.length) setup.error = t.sameName;
     else {
-      state = { players: names, dealer: setup.dealer, total: setup.rounds, hook: setup.hook, rounds: [newRound(names.length, 1)] };
-      setup = null; save(); scrollTo(0, 0);
+      const at = Date.now();
+      game = { id: 'g' + at, started: at, updated: at, edition: setup.edition, cards: [...setup.cards], players: names, dealer: setup.dealer, total: setup.rounds, hook: setup.hook, rounds: [] };
+      game.rounds.push(newRound(game, 1));
+      store.games.push(game); save(); go('game');
+      navigator.storage?.persist?.().catch(() => {});
     }
     render();
   });
-  dlg.addEventListener('close', () => { edit = null; });
+  dlg.addEventListener('close', () => { dialog = null; });
+
+  // Rounds saved by the first version have no Bomb or Cloud fields.
+  for (const g of store.games) for (const r of g.rounds) { r.voids ??= 0; r.cloud ??= null; }
 
   render();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

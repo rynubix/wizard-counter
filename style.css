@@ -6,7 +6,8 @@
 @font-face{font-family:"Alegreya Sans";font-weight:800;font-display:swap;src:url(fonts/alegreya-sans-latin-ext-800-normal.woff2);unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0,U+2C60-2C7F,U+A720-A7FF}
 :root{color-scheme:light;--ink:#1d1823;--soft:#5f5868;--line:#ddd8e2;--card:#fff}
 *{box-sizing:border-box;min-width:0}
-body{--field:#3b2a5c;--on:#fff;margin:0;min-height:100vh;background:var(--field);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;transition:background .35s;-webkit-tap-highlight-color:transparent}
+:root{--field:#3b2a5c;background:var(--field)}
+body{--on:#fff;margin:0;min-height:100vh;background:var(--field);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;transition:background .35s;-webkit-tap-highlight-color:transparent}
 body.bright{--on:#1d1823}
 main{max-width:680px;margin:auto;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 header{color:var(--on);margin-bottom:18px}
@@ -62,3 +63,17 @@ dialog .go{margin-top:6px}
 @media(max-width:380px){.step{grid-template-columns:44px 32px 44px}.row{gap:7px}}
 @media(prefers-reduced-motion:reduce){body{transition:none}}
 .row+.go{margin-top:18px}
+.chips,.langs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.langs{margin-bottom:14px}
+.langs .chip{border-color:currentColor;background:none}.langs .chip[aria-pressed=true]{background:#fff;color:var(--ink)}
+dialog .langs .chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.chip:disabled{opacity:.35}
+.field,legend{font-weight:800;font-size:19px;padding:0}
+select{font:inherit;color:inherit;width:100%;height:50px;margin:8px 0 14px;padding:0 12px;border:2px solid #8b8494;border-radius:10px;background:#fff}
+fieldset{border:0;padding:0;margin:0 0 14px}.lead{margin:6px 0;font-weight:800;font-size:19px;line-height:1.25}
+details{margin-top:12px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+dl{margin:0}dt{font-weight:800}dd{margin:0 0 12px}dd small{display:block}
+.cloud{display:grid;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.saved{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.open{flex:1;background:none;text-align:start;padding:12px 0;display:grid;gap:2px}.open b{font-size:19px;overflow-wrap:anywhere}
+#m-new,#m-saved{margin-top:10px}
+.pm{display:inline-flex;gap:8px}.pm .chip{min-width:52px}
