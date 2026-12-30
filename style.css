@@ -22,7 +22,9 @@ h1,h2,.big,.place{font-family:"Grenze Gotisch",Georgia,serif;font-weight:600;lin
 h1{font-size:clamp(44px,13vw,58px);max-width:62%;overflow-wrap:break-word;text-shadow:0 2px 14px #120e33}
 .table h1{font-size:clamp(50px,15vw,66px);margin-top:10px;white-space:nowrap}
 .now-trump{font:600 27px/1.1 "Grenze Gotisch",Georgia,serif;margin:6px 0 0;max-width:60%;text-shadow:0 2px 10px #120e33}.now-trump.open{color:var(--gold)}
-.way{display:flex;align-items:center;gap:3px;margin-top:18px;padding:5px 12px;border-radius:20px;background:#1a1238d9}.way b{margin-left:9px;font-size:17px;line-height:1.2;font-variant-numeric:tabular-nums}.way i{flex:1;height:8px;border-radius:4px;background:#ffffff2e}.way .done{background:#b98a3a}.way .here{background:var(--gold);box-shadow:0 0 10px 1px #ffd982b0}
+.way{display:flex;align-items:center;gap:clamp(2px,.5vw,4px);text-shadow:0 1px 6px #120e33;margin-top:auto;padding-top:14px;width:57%}.way b{margin-left:7px;font-size:17px;line-height:1.2;font-variant-numeric:tabular-nums}.way i{flex:1;height:8px;border-radius:4px;background:#ffffff2e}/* Everything in here stays left of the castle, and the trump buttons start below its windows. */
+.hero{display:flex;flex-direction:column;min-height:254px}.hero+.trumps{margin-top:10px}
+.way .done{background:#b98a3a}.way .here{background:var(--gold);box-shadow:0 0 10px 1px #ffd982b0}
 .with-round{font-size:clamp(25px,7.2vw,32px);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px}.with-round span{font:800 16px/1 "Alegreya Sans",sans-serif;background:var(--gold);color:var(--ground);border-radius:20px;padding:7px 11px}
 .arrive{transform-origin:left;animation:arrive .6s ease-out}@keyframes arrive{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.1);color:var(--gold);opacity:1}}
 .intro{min-height:236px}.intro h1{font-size:clamp(34px,9.8vw,52px)}.intro .bar+h1{margin-top:22px}.intro>p{margin:8px 0 0;font-size:17px;max-width:50%;text-shadow:0 1px 8px #120e33}

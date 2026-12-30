@@ -122,10 +122,10 @@
     const i = game.rounds.length - 1, no = i + 1, r = game.rounds[i], bidding = r.phase === 'bid', count = game.players.length;
     const d = (game.dealer + i) % count, first = (d + 1) % count, places = Rules.places(scores), free = no - Rules.sum(r.won) - r.voids;
     const problem = bidding ? bidProblem(r, no) : wonProblem(r, no);
-    return `<header class="table">${topBar()}
+    return `<header class="table"><div class="hero">${topBar()}
       <h1 id="round" aria-label="${t.progress(no, game.total)}">${t.roundNo(no)}</h1>
       <p class="now-trump${r.trump ? '' : ' open'}">${r.trump ? (r.trump === 'none' ? t.noTrump : `${t.trump}: ${t.colors[r.trump]}`) : t.pickTrump}</p>
-      <div class="way" aria-hidden="true">${Array.from({ length: game.total }, (_, k) => `<i class="${k < i ? 'done' : k === i ? 'here' : ''}"></i>`).join('')}<b>${no}/${game.total}</b></div>${trumpPicker(r.trump, 'trump')}</header>
+      <div class="way" aria-hidden="true">${Array.from({ length: game.total }, (_, k) => `<i class="${k < i ? 'done' : k === i ? 'here' : ''}"></i>`).join('')}<b>${no}/${game.total}</b></div></div>${trumpPicker(r.trump, 'trump')}</header>
     <section class="card"><h2 class="with-round">${bidding ? t.predictions : t.tricksWon}<span>${t.roundNo(no)}</span></h2>
       ${game.players.map((n, p) => { const said = Rules.finalBid(r, p); return `<div class="row"><div class="who"><b>${esc(n)}</b>
         <small>${[t.points(num(scores[p])), i && t.place(places[p]), p === d ? t.deals : p === first && bidding && t.predictsFirst].filter(Boolean).join(' · ')}</small></div>
