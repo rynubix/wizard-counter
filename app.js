@@ -41,7 +41,7 @@
     const old = game ?? store.games.reduce((a, g) => (!a || g.updated > a.updated ? g : a), null);
     return {
       names: old ? [...old.players] : ['', '', '', ''], dealer: 0, edition: old?.edition ?? 'classic', cards: old ? [...old.cards] : [],
-      rounds: old?.total ?? 15, hook: old?.hook ?? false, error: '',
+      rounds: old?.cut?.total ?? old?.total ?? 15, hook: old?.hook ?? false, error: '',
     };
   }
   const newRound = (g, no) => ({
@@ -152,9 +152,9 @@
 
   function endScreen(scores, rest) {
     const places = Rules.places(scores), order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
-    return `<header class="intro">${topBar()}<h1>${esc(t.wins(leaders(game, scores)))}</h1></header>
+    return `<header class="intro">${topBar()}<h1>${esc(t.wins(leaders(game, scores)))}</h1>${game.cut ? `<p>${t.stopped(game.total, game.cut.total)}</p>` : ''}</header>
       <div class="board ended"><section class="card play"><h2>${t.final}</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b ${hue(p)}>${esc(game.players[p])}</b></div><span class="big pl" style="--p:${Chart.COLORS[p]}">${num(scores[p])}</span></div>`).join('')}
-      <button class="go" id="again" data-act="toSetup">${t.again}</button></section>${rest}</div>`;
+      <button class="go" id="again" data-act="toSetup">${t.again}</button>${game.cut ? `<button class="soft" id="resume" data-act="resume">${t.resume}</button>` : ''}</section>${rest}</div>`;
   }
 
   // One window next to the round. Its button turns it over to the next of its sides.
@@ -231,10 +231,15 @@
         <button id="del-${g.id}" class="x" data-act="askRemove" data-v="${g.id}" aria-label="${esc(t.remove + ': ' + g.players.join(', '))}">×</button></div>`; }).join('')}</section>` : ''}</div>`;
   }
 
+  // A game can end early once a round is scored.
+  const canStop = () => view === 'game' && game && !isDone(game) && game.rounds.length > 1;
+
   // ---- dialogs ------------------------------------------------------------
   const dialogs = {
-    menu: () => `<h2 id="dlg-title">${t.menu}</h2>${langPicker()}<button class="go" id="m-home" data-act="toHome">${t.home}</button>
+    menu: () => `<h2 id="dlg-title">${t.menu}</h2>${langPicker()}${canStop() ? `<button class="go alt" id="m-stop" data-act="askStop">${t.stop}</button>` : ''}<button class="go" id="m-home" data-act="toHome">${t.home}</button>
       ${view === 'setup' ? '' : `<button class="go alt" id="m-new" data-act="toSetup">${t.newGame}</button>`}${quick('m-')}<button class="soft" id="m-close" data-act="close">${t.close}</button>`,
+    stop: () => `<h2 id="dlg-title">${t.stopAsk}</h2><p>${t.stopNote(game.rounds.length - 1, game.rounds.length)}</p>
+      <button class="go" id="st-yes" data-act="stop">${t.stopYes}</button><button class="soft" id="st-no" data-act="close">${t.cancel}</button>`,
     remove: () => `<h2 id="dlg-title">${t.removeAsk}</h2><p><b>${esc(store.games.find(g => g.id === dialog.id).players.join(', '))}</b><br>${t.removeNote}</p>
       <button class="go" id="r-yes" data-act="remove">${t.removeYes}</button><button class="soft" id="r-no" data-act="close">${t.cancel}</button>`,
     edit() {
@@ -328,6 +333,17 @@
     open(_, id) { Chart.at = null; endSide = 'awards'; game = store.games.find(g => g.id === id); save(); go('game'); },
     menu: () => { shared = ''; dialog = { kind: 'menu' }; },
     close: () => { dialog = null; },
+    askStop: () => { dialog = { kind: 'stop' }; },
+    // The unfinished round and the planned length are set aside, so that the game can go on after all.
+    stop() {
+      game.cut = { total: game.total, round: game.rounds.pop() };
+      game.total = game.rounds.length;
+      Chart.at = null; endSide = 'awards'; dialog = null; scrollTo(0, 0);
+    },
+    resume() {
+      game.total = game.cut.total; game.rounds.push(game.cut.round); delete game.cut;
+      Chart.at = null; scrollTo(0, 0);
+    },
     askRemove: (_, id) => { dialog = { kind: 'remove', id }; },
     remove() {
       store.games = store.games.filter(g => g.id !== dialog.id);
@@ -349,7 +365,7 @@
     ...roundActions('', now, () => game.rounds.length),
     ...roundActions('e-', () => dialog.round, () => dialog.i + 1),
   };
-  const CHANGES_GAME = ['trump', 'bid', 'won', 'void', 'cloud', 'cloudby', 'rebid', 'next', 'e-save'];
+  const CHANGES_GAME = ['trump', 'bid', 'won', 'void', 'cloud', 'cloudby', 'rebid', 'next', 'e-save', 'stop', 'resume'];
 
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
@@ -363,7 +379,7 @@
       Fx.play(document.getElementById('round'), 'arrive');
       document.querySelectorAll('.role').forEach(el => Fx.play(el, 'moved'));
     }
-    if (b.dataset.act === 'next' && isDone(game)) document.getElementById('awards')?.classList.add('reveal');
+    if (['next', 'stop'].includes(b.dataset.act) && isDone(game)) document.getElementById('awards')?.classList.add('reveal');
     if (b.dataset.act === 'demo') Guide.play();
     if (b.dataset.act === 'toGuide') Guide.watch();
   });

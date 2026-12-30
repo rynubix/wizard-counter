@@ -39,6 +39,9 @@ const TEXT = {
     fewer: (n, w) => `${n}, ${w}: one fewer`, more: (n, w) => `${n}, ${w}: one more`,
     newGame: 'New game', home: 'Home', carryOn: 'Continue game', saved: 'Saved games', savedNote: 'Every game is saved by itself. Open one to carry on or look back.',
     current: 'Open now', progress: (a, b) => `Round ${a} of ${b}`, finished: 'Finished', leads: (a, n) => `${join(a, 'and')} ${a.length > 1 ? 'lead' : 'leads'} with ${n}`, won2: (a, n) => `${join(a, 'and')} won with ${n}`,
+    stop: 'End game now', stopAsk: 'End the game now?', stopYes: 'Crown the winner', resume: 'Keep playing after all',
+    stopNote: (n, no) => `The ${n === 1 ? 'one round' : n + ' rounds'} scored so far ${n === 1 ? 'decides' : 'decide'} who wins. Round ${no}, still being played, does not count. You can keep playing later.`,
+    stopped: (n, total) => `Ended after ${n} of ${total} rounds`,
     remove: 'Delete', removeAsk: 'Delete this game?', removeNote: 'Its scores cannot be brought back.', removeYes: 'Delete the game',
     notSaving: 'This browser is not saving the game. Keep this page open until you finish.',
     cards: {
@@ -96,6 +99,9 @@ const TEXT = {
     fewer: (n, w) => `${n}, ${w}: eins weniger`, more: (n, w) => `${n}, ${w}: eins mehr`,
     newGame: 'Neues Spiel', home: 'Startseite', carryOn: 'Weiterspielen', saved: 'Gespeicherte Spiele', savedNote: 'Jedes Spiel wird automatisch gespeichert. Öffnet eines, um weiterzuspielen oder nachzusehen.',
     current: 'Gerade offen', progress: (a, b) => `Runde ${a} von ${b}`, finished: 'Beendet', leads: (a, n) => `${join(a, 'und')} ${a.length > 1 ? 'führen' : 'führt'} mit ${n.replace('Punkte', 'Punkten')}`, won2: (a, n) => `${join(a, 'und')} ${a.length > 1 ? 'haben' : 'hat'} mit ${n.replace('Punkte', 'Punkten')} gewonnen`,
+    stop: 'Spiel jetzt beenden', stopAsk: 'Das Spiel jetzt beenden?', stopYes: 'Sieger küren', resume: 'Doch weiterspielen',
+    stopNote: (n, no) => `${n === 1 ? 'Die eine bisher gewertete Runde entscheidet' : `Die ${n} bisher gewerteten Runden entscheiden`}, wer gewinnt. Runde ${no} läuft noch und zählt nicht mit. Ihr könnt später doch noch weiterspielen.`,
+    stopped: (n, total) => `Nach ${n} von ${total} Runden beendet`,
     remove: 'Löschen', removeAsk: 'Dieses Spiel löschen?', removeNote: 'Die Punkte lassen sich nicht wiederherstellen.', removeYes: 'Spiel löschen',
     notSaving: 'Dieser Browser speichert das Spiel nicht. Lasst die Seite offen, bis ihr fertig seid.',
     cards: {
