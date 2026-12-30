@@ -53,6 +53,8 @@
   const canVoid = () => bombs() || grails();
 
   // ---- pieces -------------------------------------------------------------
+  // Everything that belongs to a player wears the color of their line in the graph.
+  const hue = p => `class="pl" style="--p:${Chart.COLORS[p]}"`;
   const trumpPicker = (current, act) => `<div class="trumps" role="group" aria-label="${t.trump}">${
     Object.keys(COLORS).map(k => `<button id="${act}-${k}" class="t ${k}" data-act="${act}" data-v="${k}" aria-pressed="${current === k}"><i></i>${t.colors[k]}</button>`).join('')}</div>`;
 
@@ -114,7 +116,7 @@
         ${s.cards.includes('dragon') !== s.cards.includes('fairy') ? `<p class="note">${t.pairNote}</p>` : ''}${cardHelp(ed.cards)}</fieldset>` : ''}
       </div><div><p class="lead">${t.intro}</p>
       ${s.names.map((n, i) => `<div class="seat"><label for="name-${i}">${t.player(i + 1)}</label>
-        <input id="name-${i}" data-name="${i}" maxlength="14" value="${esc(n)}">
+        <input id="name-${i}" ${hue(i)} data-name="${i}" maxlength="14" value="${esc(n)}">
         ${chip('deal-' + i, 'dealer', i, '', s.dealer === i, t.dealsFirst)}
         ${s.names.length > Rules.MIN_PLAYERS ? `<button type="button" id="rm-${i}" class="x" data-act="drop" data-i="${i}" aria-label="${t.removePlayer(i + 1)}">×</button>` : ''}</div>`).join('')}
       ${s.names.length < Rules.MAX_PLAYERS ? `<button type="button" id="add" class="soft" data-act="add">${t.addPlayer}</button>` : ''}
@@ -135,8 +137,8 @@
       <p class="now-trump${r.trump ? '' : ' open'}">${r.trump ? (r.trump === 'none' ? t.noTrump : `${t.trump}: ${t.colors[r.trump]}`) : t.pickTrump}</p>
       <div class="way" aria-hidden="true">${Array.from({ length: game.total }, (_, k) => `<i class="${k < i ? 'done' : k === i ? 'here' : ''}"></i>`).join('')}<b>${no}/${game.total}</b></div></div>${trumpPicker(r.trump, 'trump')}</header>
     <div class="board"><section class="card play"><h2 class="with-round">${bidding ? t.predictions : t.tricksWon}<span>${t.roundNo(no)}</span></h2>
-      ${game.players.map((n, p) => { const said = Rules.finalBid(r, p); return `<div class="row"><div class="who"><b>${esc(n)}</b>
-        <small>${[t.points(num(scores[p])), i && t.place(places[p])].filter(Boolean).join(' · ')}</small>${p === d ? role('deals') : p === first ? role('starts') : ''}</div>
+      ${game.players.map((n, p) => { const said = Rules.finalBid(r, p); return `<div class="row"><div class="who"><b ${hue(p)}>${esc(n)}</b>
+        <small>${[`<span ${hue(p)}>${t.points(num(scores[p]))}</span>`, i && `<span class="spot">${t.place(places[p])}</span>`].filter(Boolean).join(' · ')}</small>${p === d ? role('deals') : p === first ? role('starts') : ''}</div>
         ${bidding ? '' : `<span class="said ${r.won[p] === said ? 'hit' : ''}"><small>${t.said}</small> ${said}</span>`}
         ${bidding ? stepper('p' + p, 'bid', p, r.bids[p], 0, no, n, t.predicted) : stepper('p' + p, 'won', p, r.won[p], 0, r.won[p] + Math.max(0, free), n, t.won)}</div>`; }).join('')}
       ${bidding ? '' : extras(r, no, '')}
@@ -151,7 +153,7 @@
   function endScreen(scores, rest) {
     const places = Rules.places(scores), order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
     return `<header class="intro">${topBar()}<h1>${esc(t.wins(leaders(game, scores)))}</h1></header>
-      <div class="board ended"><section class="card play"><h2>${t.final}</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b>${esc(game.players[p])}</b></div><span class="big">${num(scores[p])}</span></div>`).join('')}
+      <div class="board ended"><section class="card play"><h2>${t.final}</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b ${hue(p)}>${esc(game.players[p])}</b></div><span class="big pl" style="--p:${Chart.COLORS[p]}">${num(scores[p])}</span></div>`).join('')}
       <button class="go" id="again" data-act="toSetup">${t.again}</button></section>${rest}</div>`;
   }
 
@@ -176,7 +178,7 @@
 
   const awards = (_, next) => { const list = Stats.awards(game); return !list.length ? '' : `<section class="card prizes" id="awards">${sideTitle(t.awards, next)}<ul class="awards">${list.map((a, i) => {
     const [name, why] = t.award[a.key];
-    return `<li style="--n:${i}">${Stats.icon(a.key)}<div><small>${name}</small><b>${esc(a.who.join(', '))}</b><span>${why(a)}</span></div></li>`;
+    return `<li style="--n:${i}">${Stats.icon(a.key)}<div><small>${name}</small><b>${a.who.map(n => `<span ${hue(game.players.indexOf(n))}>${esc(n)}</span>`).join(', ')}</b><span>${why(a)}</span></div></li>`;
   }).join('')}</ul></section>`; };
 
   function statsScreen() {
@@ -203,9 +205,9 @@
 
   function sheet(totals, next) {
     return `<section class="card sheet">${sideTitle(t.sheet, next)}<p class="note">${t.sheetNote}</p><div class="scroll"><table>
-      <thead><tr><th scope="col">${t.rounds}</th>${game.players.map(n => `<th scope="col">${esc(n)}</th>`).join('')}</tr></thead>
+      <thead><tr><th scope="col">${t.rounds}</th>${game.players.map((n, p) => `<th scope="col" ${hue(p)}>${esc(n)}</th>`).join('')}</tr></thead>
       <tbody>${totals.map((row, i) => { const r = game.rounds[i]; return `<tr><th scope="row"><button id="ed-${i}" class="rn" data-act="edit" data-i="${i}" aria-label="${t.correct(i + 1)}, ${t.trump}: ${t.colors[r.trump]}"><i class="${r.trump}"></i>${i + 1}</button></th>${
-        row.map((x, p) => { const bid = Rules.finalBid(r, p), g = Rules.points(game.edition, bid, r.won[p]); return `<td><b>${num(x)}</b><small class="${bid === r.won[p] ? 'up' : 'down'}">${signed(g)}</small><small>${t.of(r.won[p], bid)}</small></td>`; }).join('')}</tr>`; }).reverse().join('')}</tbody></table>
+        row.map((x, p) => { const bid = Rules.finalBid(r, p), g = Rules.points(game.edition, bid, r.won[p]); return `<td><b ${hue(p)}>${num(x)}</b><small class="${bid === r.won[p] ? 'up' : 'down'}">${signed(g)}</small><small>${t.of(r.won[p], bid)}</small></td>`; }).join('')}</tr>`; }).reverse().join('')}</tbody></table>
       <p class="note">${t.sheetKey}</p></div></section>`;
   }
 
@@ -239,7 +241,7 @@
       const { i, round: r } = dialog, no = i + 1, problem = bidProblem(r, no) || wonProblem(r, no);
       return `<h2 id="dlg-title">${t.correct(no)}</h2>${trumpPicker(r.trump, 'e-trump')}
         <div class="pair head"><span>${t.predicted}</span><span>${t.won}</span></div>
-        ${game.players.map((n, p) => `<div class="pair"><b>${esc(n)}</b>${stepper('eb' + p, 'e-bid', p, r.bids[p], 0, no, n, t.predicted)}${stepper('ew' + p, 'e-won', p, r.won[p], 0, no, n, t.won)}</div>`).join('')}
+        ${game.players.map((n, p) => `<div class="pair"><b ${hue(p)}>${esc(n)}</b>${stepper('eb' + p, 'e-bid', p, r.bids[p], 0, no, n, t.predicted)}${stepper('ew' + p, 'e-won', p, r.won[p], 0, no, n, t.won)}</div>`).join('')}
         ${extras(r, no, 'e-')}<p class="hint" role="status">${esc(problem)}</p>
         <button class="go" id="e-save" data-act="e-save" ${problem ? 'disabled' : ''}>${t.saveRound(no)}</button><button class="soft" id="e-close" data-act="close">${t.cancel}</button>`;
     },

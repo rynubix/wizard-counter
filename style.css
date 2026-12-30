@@ -123,7 +123,7 @@ h3{margin:14px 0 0;font-size:19px;line-height:1.25}.card p{margin:6px 0 10px}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.quick .go{margin:0;font-size:17px;min-height:50px;padding:6px 8px;line-height:1.15}.quick .go:last-child:nth-child(odd){grid-column:1/-1}
 .shared{margin:8px 0 0!important;overflow-wrap:anywhere;user-select:text}.shared:empty{display:none}
 .awards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 24px}.awards li{display:flex;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
-.medal{width:50px;height:50px;flex:none}.awards small{display:block;color:var(--gold);font-weight:800;font-size:15px}.awards b{display:block;font-size:20px;line-height:1.2;overflow-wrap:anywhere}.awards span{font-size:15px}
+.medal{width:50px;height:50px;flex:none}.awards small{display:block;color:var(--gold);font-weight:800;font-size:15px}.awards b{display:block;font-size:20px;line-height:1.2;overflow-wrap:anywhere}.awards div>span{font-size:15px}
 .reveal li{animation:show .4s calc(.4s + var(--n)*.22s) backwards}.reveal .medal{animation:pop .5s calc(.4s + var(--n)*.22s) backwards}@keyframes pop{from{transform:scale(.2) rotate(-40deg)}70%{transform:scale(1.18)}}
 .record{padding:14px 0;border-bottom:1px solid var(--line)}.record h3{font-size:22px;margin:0;overflow-wrap:anywhere}.record p{margin:0 0 8px}
 .rate{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}.rate b{font-size:20px}.meter{grid-column:1/-1;height:10px;border-radius:5px;background:var(--ground);overflow:hidden}.meter i{display:block;height:100%;background:var(--gold);border-radius:5px}
@@ -158,6 +158,8 @@ button{transition:transform .12s,box-shadow .12s,filter .12s}
 .turning{z-index:3;transform-style:preserve-3d;animation:turn .7s cubic-bezier(.45,.05,.3,1)}.turning>.card{-webkit-backface-visibility:hidden;backface-visibility:hidden}
 @keyframes turn{from{transform:perspective(1800px) rotateY(-180deg)}50%{transform:perspective(1800px) rotateY(-90deg) scale(.9)}to{transform:perspective(1800px) rotateY(0)}}
 
+.pl{color:var(--p)}.row small .pl{font-weight:800}.seat .pl{font-weight:800}.row small .pl,.row .spot{white-space:nowrap}
+
 /* Tablets and computers: the round and one window side by side, sized to be read from across the table.
    --k scales the text to the screen. */
 @media(min-width:700px) and (min-height:600px){
@@ -183,7 +185,7 @@ main .card{margin:0;padding:calc(20px*var(--k)) calc(22px*var(--k))}
 .sheet .scroll,.prizes .awards{overflow:auto;flex:1;min-height:0}.sheet thead th{position:sticky;top:0;background:var(--card);z-index:1;font-size:calc(22px*var(--k))}.sheet thead th:first-child{z-index:2}
 .sheet td b,.sheet td .up,.sheet td .down{display:inline}.sheet td .up,.sheet td .down{margin-left:6px}.sheet td{white-space:nowrap}.sheet td,.sheet tbody th{padding-block:4px}
 .sheet td b,.rn{font-size:calc(28px*var(--k))}
-.prizes .awards{align-content:space-evenly;gap:0 20px;grid-template-columns:repeat(2,minmax(0,1fr))}.prizes li{padding:6px 0;gap:12px}.prizes .awards b{font-size:calc(28px*var(--k))}.prizes .awards span{font-size:calc(19px*var(--k));line-height:1.2;display:block}.prizes .medal{width:calc(62px*var(--k));height:calc(62px*var(--k))}
+.prizes .awards{align-content:space-evenly;gap:0 20px;grid-template-columns:repeat(2,minmax(0,1fr))}.prizes li{padding:6px 0;gap:12px}.prizes .awards b{font-size:calc(28px*var(--k))}.prizes .awards div>span{font-size:calc(19px*var(--k));line-height:1.2;display:block}.prizes .medal{width:calc(62px*var(--k));height:calc(62px*var(--k))}
 /* five or six players: closer rows, and points of the round under the total */
 .play:has(.row:nth-of-type(5)) .row{padding:2px 0}.play:not(:only-child):has(.row:nth-of-type(5)) .who:has(.role) small{display:none}
 .sheet tr:has(td:nth-of-type(5)) :is(.up,.down){display:block;margin:0}.sheet tr:has(td:nth-of-type(5))>*{padding-inline:3px}.sheet tr:has(th:nth-of-type(6)) th{font-size:calc(18px*var(--k));padding-inline:3px;max-width:calc(90px*var(--k));overflow:hidden;text-overflow:ellipsis}
