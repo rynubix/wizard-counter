@@ -9,13 +9,17 @@
   const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 
+  const isDone = g => g.rounds.at(-1).phase === 'done';
+
   let lang = read(LANG_KEY) ?? (navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en');
   if (!TEXT[lang]) lang = 'en';
   let t = TEXT[lang];
   const store = load();                 // { games: [...], current: id }
   let game = store.games.find(g => g.id === store.current) ?? null;
   let saveFailed = false;
-  let view = game ? 'game' : store.games.length ? 'games' : 'setup';
+  // Reopening the app in the middle of a game goes straight back to it; otherwise it starts at home.
+  const JUST_NOW = 30 * 60 * 1000;
+  let view = game && !isDone(game) && Date.now() - game.updated < JUST_NOW ? 'game' : 'home';
   let setup = newSetup();
   let dialog = null;                    // { kind: 'menu' | 'edit' | 'remove', ... }
 
@@ -44,7 +48,6 @@
     trump: Rules.noCardLeft(g.edition, g.cards, g.players.length, no) ? 'none' : null,
     bids: Array(g.players.length).fill(null), won: Array(g.players.length).fill(0), voids: 0, cloud: null, phase: 'bid',
   });
-  const isDone = g => g.rounds.at(-1).phase === 'done';
   const scoresOf = g => Rules.totals(g).at(-1) ?? g.players.map(() => 0);
   const bombs = () => game.cards.includes('bomb'), grails = () => game.cards.includes('grail') && game.cards.includes('excalibur');
   const canVoid = () => bombs() || grails();
@@ -88,10 +91,13 @@
     return r.cloud && !r.cloud.d ? t.cloudOpen(game.players[r.cloud.p]) : '';
   }
 
+  // The logo and name lead home from every screen.
+  const topBar = () => `<div class="bar"><button id="brand" class="brand" data-act="toHome"><img src="logo.svg" alt="" width="40" height="38"><span>${t.title}</span></button><button id="menu" class="ghost" data-act="menu">${t.menu}</button></div>`;
+
   // ---- screens ------------------------------------------------------------
   function setupScreen() {
     const s = setup, ed = Rules.EDITIONS[s.edition], max = Rules.maxRounds(s.edition, s.names.length);
-    return `<header class="intro">${langPicker()}<h1>${t.title}</h1></header>
+    return `<header class="intro">${topBar()}<h1>${t.newGame}</h1></header>
     <form class="card" id="setup" autocomplete="off">
       <label class="field" for="edition">${t.edition}</label>
       <select id="edition">${Object.keys(Rules.EDITIONS).map(k => `<option value="${k}" ${k === s.edition ? 'selected' : ''}>${t.editions[k]}</option>`).join('')}</select>
@@ -109,7 +115,6 @@
       <p class="hint" role="status">${esc(s.error)}</p>
       <button class="go" id="start">${t.start}</button>
       ${game ? `<button type="button" id="back" class="soft" data-act="toGame">${t.back}</button>` : ''}
-      ${store.games.length ? `<button type="button" id="to-games" class="soft" data-act="toGames">${t.saved}</button>` : ''}
     </form>`;
   }
 
@@ -117,8 +122,8 @@
     const i = game.rounds.length - 1, no = i + 1, r = game.rounds[i], bidding = r.phase === 'bid', count = game.players.length;
     const d = (game.dealer + i) % count, first = (d + 1) % count, places = Rules.places(scores), free = no - Rules.sum(r.won) - r.voids;
     const problem = bidding ? bidProblem(r, no) : wonProblem(r, no);
-    return `<header class="table"><div class="bar"><p>${t.round(no, game.total)}</p><button id="menu" class="ghost" data-act="menu">${t.menu}</button></div>
-      <p class="lab">${t.trump}</p><h1>${r.trump ? (r.trump === 'none' ? t.noTrump : t.colors[r.trump]) : t.pick}</h1>${trumpPicker(r.trump, 'trump')}</header>
+    return `<header class="table">${topBar()}
+      <p class="lab">${t.round(no, game.total)} · ${t.trump}</p><h1>${r.trump ? (r.trump === 'none' ? t.noTrump : t.colors[r.trump]) : t.pick}</h1>${trumpPicker(r.trump, 'trump')}</header>
     <section class="card"><h2>${bidding ? t.predictions : t.tricksWon}</h2>
       ${game.players.map((n, p) => { const said = Rules.finalBid(r, p); return `<div class="row"><div class="who"><b>${esc(n)}</b>
         <small>${[t.points(num(scores[p])), i && t.place(places[p]), p === d ? t.deals : p === first && bidding && t.predictsFirst].filter(Boolean).join(' · ')}</small></div>
@@ -135,9 +140,16 @@
 
   function endScreen(scores) {
     const places = Rules.places(scores), order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
-    return `<header class="intro"><div class="bar"><p>${t.editions[game.edition]}</p><button id="menu" class="ghost" data-act="menu">${t.menu}</button></div><h1>${esc(t.wins(leaders(game, scores)))}</h1></header>
+    return `<header class="intro">${topBar()}<h1>${esc(t.wins(leaders(game, scores)))}</h1></header>
       <section class="card"><h2>${t.final}</h2>${order.map(p => `<div class="row"><span class="place">${places[p]}</span><div class="who"><b>${esc(game.players[p])}</b></div><span class="big">${num(scores[p])}</span></div>`).join('')}
       <button class="go" id="again" data-act="toSetup">${t.again}</button></section>`;
+  }
+
+  const graph = totals => (totals.length < 2 ? '' : `<section class="card"><h2>${t.graph}</h2><p class="note">${t.graphNote}</p>
+    <svg id="chart" role="slider" tabindex="0" aria-label="${t.graph}" aria-valuemin="0"></svg><div id="readout"></div></section>`);
+  function drawGraph() {
+    const svg = document.getElementById('chart');
+    if (svg) Chart.draw(svg, document.getElementById('readout'), game.players, Rules.totals(game), t, esc, num);
   }
 
   function sheet(totals) {
@@ -149,22 +161,23 @@
       <p class="note">${t.sheetKey}</p></section>`;
   }
 
-  function gamesScreen() {
+  function homeScreen() {
     const date = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' });
-    const all = [...store.games].sort((a, b) => b.updated - a.updated);
-    return `<header class="intro">${langPicker()}<h1>${t.saved}</h1><p>${all.length ? t.savedNote : t.noSaved}</p></header>
-      <section class="card"><button class="go" id="new" data-act="toSetup">${t.newGame}</button>
+    const all = [...store.games].sort((a, b) => b.updated - a.updated), last = all.find(g => !isDone(g));
+    return `<header class="intro home"><img src="logo.svg" alt="" width="112" height="105"><h1>${t.title}</h1></header>
+      <section class="card">${last ? `<button class="go two" id="carry-on" data-act="open" data-v="${last.id}">${t.carryOn}<small>${esc(last.players.join(', '))} · ${t.progress(last.rounds.length, last.total)}</small></button>` : ''}
+        <button class="go${last ? ' alt' : ''}" id="new" data-act="toSetup">${t.newGame}</button>${langPicker()}</section>
+      ${all.length ? `<section class="card"><h2>${t.saved}</h2><p class="note">${t.savedNote}</p>
       ${all.map(g => { const s = scoresOf(g), done = isDone(g), top = t.points(num(Math.max(...s))); return `<div class="saved"><button id="open-${g.id}" class="open" data-act="open" data-v="${g.id}">
         <b>${esc(g.players.join(', '))}</b><small>${date.format(g.updated)} · ${t.editions[g.edition]}</small>
         <span>${esc(done ? t.won2(leaders(g, s), top) : t.progress(g.rounds.length, g.total) + (g.rounds.length > 1 ? ' · ' + t.leads(leaders(g, s), top) : ''))}</span></button>
-        <button id="del-${g.id}" class="x" data-act="askRemove" data-v="${g.id}" aria-label="${esc(t.remove + ': ' + g.players.join(', '))}">×</button></div>`; }).join('')}
-      ${game ? `<button id="back" class="soft" data-act="toGame">${t.back}</button>` : ''}</section>`;
+        <button id="del-${g.id}" class="x" data-act="askRemove" data-v="${g.id}" aria-label="${esc(t.remove + ': ' + g.players.join(', '))}">×</button></div>`; }).join('')}</section>` : ''}`;
   }
 
   // ---- dialogs ------------------------------------------------------------
   const dialogs = {
-    menu: () => `<h2 id="dlg-title">${t.menu}</h2>${langPicker()}<button class="go" id="m-new" data-act="toSetup">${t.newGame}</button>
-      <button class="go" id="m-saved" data-act="toGames">${t.saved}</button><button class="soft" id="m-close" data-act="close">${t.close}</button>`,
+    menu: () => `<h2 id="dlg-title">${t.menu}</h2>${langPicker()}<button class="go" id="m-home" data-act="toHome">${t.home}</button>
+      ${view === 'setup' ? '' : `<button class="go alt" id="m-new" data-act="toSetup">${t.newGame}</button>`}<button class="soft" id="m-close" data-act="close">${t.close}</button>`,
     remove: () => `<h2 id="dlg-title">${t.removeAsk}</h2><p><b>${esc(store.games.find(g => g.id === dialog.id).players.join(', '))}</b><br>${t.removeNote}</p>
       <button class="go" id="r-yes" data-act="remove">${t.removeYes}</button><button class="soft" id="r-no" data-act="close">${t.cancel}</button>`,
     edit() {
@@ -182,9 +195,10 @@
     let color = UNSET;
     if (view === 'game' && game) {
       const totals = Rules.totals(game), scores = totals.at(-1) ?? game.players.map(() => 0), r = game.rounds.at(-1);
-      app.innerHTML = (isDone(game) ? endScreen(scores) : roundScreen(scores)) + sheet(totals);
+      app.innerHTML = (isDone(game) ? endScreen(scores) : roundScreen(scores)) + graph(totals) + sheet(totals);
       if (!isDone(game) && r.trump) color = COLORS[r.trump];
-    } else app.innerHTML = view === 'games' ? gamesScreen() : setupScreen();
+    } else app.innerHTML = view === 'setup' ? setupScreen() : homeScreen();
+    drawGraph();
     if (saveFailed) app.insertAdjacentHTML('beforeend', `<p class="warn" role="alert">${t.notSaving}</p>`);
     if (helpOpen && document.getElementById('help')) document.getElementById('help').open = true;
     if (dialog) dlg.innerHTML = dialogs[dialog.kind]();
@@ -232,9 +246,9 @@
     }),
     rounds: (_, v) => { setup.rounds = clamp(setup.rounds + +v, 1, Rules.maxRounds(setup.edition, setup.names.length)); },
     toGame: () => go('game'),
-    toGames: () => go('games'),
+    toHome: () => go('home'),
     toSetup() { setup = newSetup(); go('setup'); },
-    open(_, id) { game = store.games.find(g => g.id === id); save(); go('game'); },
+    open(_, id) { Chart.at = null; game = store.games.find(g => g.id === id); save(); go('game'); },
     menu: () => { dialog = { kind: 'menu' }; },
     close: () => { dialog = null; },
     askRemove: (_, id) => { dialog = { kind: 'remove', id }; },
@@ -250,7 +264,7 @@
       const r = now(), no = game.rounds.length;
       if (r.phase === 'bid') { if (!bidProblem(r, no)) r.phase = 'play'; }
       else if (r.phase === 'play' && !wonProblem(r, no)) {
-        r.phase = 'done';
+        r.phase = 'done'; Chart.at = null;
         if (no < game.total) game.rounds.push(newRound(game, no + 1));
       }
       scrollTo(0, 0);
@@ -283,11 +297,12 @@
       const at = Date.now();
       game = { id: 'g' + at, started: at, updated: at, edition: setup.edition, cards: [...setup.cards], players: names, dealer: setup.dealer, total: setup.rounds, hook: setup.hook, rounds: [] };
       game.rounds.push(newRound(game, 1));
-      store.games.push(game); save(); go('game');
+      store.games.push(game); Chart.at = null; save(); go('game');
       navigator.storage?.persist?.().catch(() => {});
     }
     render();
   });
+  addEventListener('resize', drawGraph);
   dlg.addEventListener('close', () => { dialog = null; });
 
   // Rounds saved by the first version have no Bomb or Cloud fields.

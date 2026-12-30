@@ -1,3 +1,5 @@
+<img src="logo.svg" alt="" width="120">
+
 # Wizard score companion
 
 A score sheet for the card game Wizard, for 3 to 6 players. One person keeps score on one device.
@@ -8,6 +10,7 @@ It knows the published editions and their special cards, speaks English and Germ
 It is a plain static site with no build step. Games are saved in the browser they are played in.
 
 - `rules.js`: editions, rounds, points and totals
+- `chart.js`: the points graph
 - `i18n.js`: all words, in English and German
 - `app.js`: the screens
 - `sw.js`: lets it run without a connection after the first visit
