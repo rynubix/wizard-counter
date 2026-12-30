@@ -1,7 +1,8 @@
 {
   const KEY = 'wizard-score-v2', OLD_KEY = 'wizard-score-v1', LANG_KEY = 'wizard-lang';
-  const COLORS = { red: '#b92b27', blue: '#1c57a5', green: '#23703f', yellow: '#f4bd1a', none: '#4b4853' };
-  const UNSET = '#3b2a5c';
+  // The color of the moon for each trump.
+  const COLORS = { red: '#d23c34', blue: '#2f74d0', green: '#2f9a58', yellow: '#f4bd1a', none: '#8d8996' };
+  const UNSET = '#efe4c8';
   const app = document.getElementById('app'), dlg = document.getElementById('dlg');
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const num = n => (n < 0 ? '−' + -n : '' + n), signed = n => (n > 0 ? '+' : '') + num(n);
@@ -191,9 +192,7 @@
     if (!dialog && dlg.open) dlg.close();
     document.documentElement.lang = lang;
     document.title = t.title;
-    document.documentElement.style.setProperty('--field', color);
-    document.body.classList.toggle('bright', color === COLORS.yellow);
-    document.querySelector('meta[name=theme-color]').content = color;
+    document.documentElement.style.setProperty('--moon', color);
     if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
   }
 

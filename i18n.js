@@ -75,7 +75,7 @@ const TEXT = {
     correct: n => `Runde ${n} korrigieren`, predicted: 'Angesagt', won: 'Gewonnen', saveRound: n => `Runde ${n} speichern`,
     fewer: (n, w) => `${n}, ${w}: eins weniger`, more: (n, w) => `${n}, ${w}: eins mehr`,
     newGame: 'Neues Spiel', saved: 'Gespeicherte Spiele', savedNote: 'Jedes Spiel wird automatisch gespeichert. Öffnet eines, um weiterzuspielen oder nachzusehen.', noSaved: 'Noch keine Spiele. Das erste wird gespeichert, sobald ihr es startet.',
-    current: 'Gerade offen', progress: (a, b) => `Runde ${a} von ${b}`, finished: 'Beendet', leads: (a, n) => `${join(a, 'und')} ${a.length > 1 ? 'führen' : 'führt'} mit ${n}`, won2: (a, n) => `${join(a, 'und')} ${a.length > 1 ? 'haben' : 'hat'} mit ${n} gewonnen`,
+    current: 'Gerade offen', progress: (a, b) => `Runde ${a} von ${b}`, finished: 'Beendet', leads: (a, n) => `${join(a, 'und')} ${a.length > 1 ? 'führen' : 'führt'} mit ${n.replace('Punkte', 'Punkten')}`, won2: (a, n) => `${join(a, 'und')} ${a.length > 1 ? 'haben' : 'hat'} mit ${n.replace('Punkte', 'Punkten')} gewonnen`,
     remove: 'Löschen', removeAsk: 'Dieses Spiel löschen?', removeNote: 'Die Punkte lassen sich nicht wiederherstellen.', removeYes: 'Spiel löschen',
     notSaving: 'Dieser Browser speichert das Spiel nicht. Lasst die Seite offen, bis ihr fertig seid.',
     cards: {
