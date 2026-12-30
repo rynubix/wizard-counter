@@ -5,12 +5,18 @@
 @font-face{font-family:"Alegreya Sans";font-weight:500;font-display:swap;src:url(fonts/alegreya-sans-latin-ext-500-normal.woff2);unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Alegreya Sans";font-weight:800;font-display:swap;src:url(fonts/alegreya-sans-latin-ext-800-normal.woff2);unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0,U+2C60-2C7F,U+A720-A7FF}
 :root{color-scheme:dark;--ink:#f4efff;--soft:#b9aedb;--line:#43366f;--card:#271c4f;--ground:#1a1238;--gold:#ffd982;--key:#403372;--moon:#efe4c8;background:var(--ground)}
+/* Opened from the home screen, iOS 26 and later blur a band that reaches about 43px below the status bar.
+   --top keeps everything clear of it. Where there is no status bar, as on an iPhone held sideways, it is 0. */
+:root{--inset:env(safe-area-inset-top,0px);--top:var(--inset)}
+.ios-app{--top:calc(var(--inset) + min(46px,var(--inset)*2.3))}
+.edge{display:none}.ios-app .edge{display:block;position:fixed;inset:0 0 auto;height:var(--inset);background-color:#120e33;z-index:5}
+.ios-app dialog{max-height:calc(100dvh - 2*var(--top) - 8px)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;min-height:100vh;color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
-.scene{position:absolute;inset:0 0 auto;height:calc(330px + env(safe-area-inset-top));background:linear-gradient(#120e33,#4a2f7d);overflow:hidden}
-.scene svg{width:100%;height:330px;margin-top:env(safe-area-inset-top);display:block;overflow:visible}
+.scene{position:absolute;inset:0 0 auto;height:calc(330px + var(--top));background:linear-gradient(#120e33,#4a2f7d);overflow:hidden}
+.scene svg{width:100%;height:330px;margin-top:var(--top);display:block;overflow:visible}
 .moon{fill:var(--moon);transition:fill .5s}.g1,.g2{stop-color:var(--moon);stop-opacity:.7;transition:stop-color .5s}.g2{stop-opacity:0}
-main{position:relative;max-width:680px;margin:auto;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{position:relative;max-width:680px;margin:auto;padding:max(14px,var(--top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 header{margin-bottom:18px}
 h1,h2,.big,.place{font-family:"Grenze Gotisch",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
 h1{font-size:clamp(44px,13vw,58px);max-width:62%;overflow-wrap:break-word;text-shadow:0 2px 14px #120e33}
