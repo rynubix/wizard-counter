@@ -68,6 +68,14 @@
     return `<dt>${name}</dt><dd>${played}${turned ? `<small>${t.turned}${turned}</small>` : ''}</dd>`;
   }).join('')}</dl></details>`;
 
+  // Who deals (a fan of cards) and who starts (a magic wand).
+  const ROLES = {
+    deals: '<g stroke="#1a1238" stroke-width="2.500" stroke-linejoin="round"><rect x="15" y="9" width="18" height="27" rx="3" fill="#d23c34" transform="rotate(-28 24 44)"/><rect x="15" y="9" width="18" height="27" rx="3" fill="#f4bd1a" transform="rotate(28 24 44)"/><rect x="15" y="6" width="18" height="29" rx="3" fill="#fff"/></g><path fill="#7a4fd0" d="M24 12l2.400 5.600 6 .5-4.600 4 1.400 5.900-5.200-3.100-5.200 3.100 1.400-5.900-4.600-4 6-.5z"/>',
+    starts: '<path stroke="#1a1238" stroke-width="9" stroke-linecap="round" d="M8 41L27 21"/><path stroke="#fff" stroke-width="3" stroke-linecap="round" d="M8 41l4-4"/><path fill="#7a4fd0" stroke="#1a1238" stroke-width="2.500" stroke-linejoin="round" d="M31 3l3.600 9 9.700.7-7.500 6.200 2.400 9.400-8.200-5.200-8.200 5.200 2.400-9.400-7.500-6.200 9.700-.7z"/><path fill="#7a4fd0" d="M12 8l1.500 4 4 1.500-4 1.500-1.500 4-1.500-4-4-1.500 4-1.500zM39 32l1.300 3.200 3.200 1.300-3.200 1.300L39 41l-1.300-3.200-3.200-1.300 3.200-1.300z"/>',
+  };
+  const roleIcon = k => `<svg viewBox="0 0 48 48" aria-hidden="true">${ROLES[k]}</svg>`;
+  const role = k => `<span class="role ${k}">${roleIcon(k)}${t[k]}</span>`;
+
   const langPicker = () => `<div class="langs" role="group" aria-label="${t.language}">${
     [['en', 'English'], ['de', 'Deutsch']].map(([k, n]) => `<button type="button" lang="${k}" id="lang-${k}" class="chip" data-act="lang" data-v="${k}" aria-pressed="${lang === k}">${n}</button>`).join('')}</div>`;
 
@@ -128,7 +136,7 @@
       <div class="way" aria-hidden="true">${Array.from({ length: game.total }, (_, k) => `<i class="${k < i ? 'done' : k === i ? 'here' : ''}"></i>`).join('')}<b>${no}/${game.total}</b></div></div>${trumpPicker(r.trump, 'trump')}</header>
     <section class="card"><h2 class="with-round">${bidding ? t.predictions : t.tricksWon}<span>${t.roundNo(no)}</span></h2>
       ${game.players.map((n, p) => { const said = Rules.finalBid(r, p); return `<div class="row"><div class="who"><b>${esc(n)}</b>
-        <small>${[t.points(num(scores[p])), i && t.place(places[p]), p === d ? t.deals : p === first && bidding && t.predictsFirst].filter(Boolean).join(' · ')}</small></div>
+        <small>${[t.points(num(scores[p])), i && t.place(places[p])].filter(Boolean).join(' · ')}</small>${p === d ? role('deals') : p === first ? role('starts') : ''}</div>
         ${bidding ? '' : `<span class="said ${r.won[p] === said ? 'hit' : ''}"><small>${t.said}</small> ${said}</span>`}
         ${bidding ? stepper('p' + p, 'bid', p, r.bids[p], 0, no, n, t.predicted) : stepper('p' + p, 'won', p, r.won[p], 0, r.won[p] + Math.max(0, free), n, t.won)}</div>`; }).join('')}
       ${bidding ? '' : extras(r, no, '')}
@@ -186,7 +194,7 @@
   let cameFrom = 'home'; // where Back leads from the rules and the stats
   let shared = '';       // what the share button has to say, if anything
   const guideScreen = () => Guide.screen(GUIDE[lang], t, {
-    topBar: topBar(), chip, cardHelp: cardHelp(Rules.EDITIONS.a30.cards),
+    topBar: topBar(), chip, role, cardHelp: cardHelp(Rules.EDITIONS.a30.cards),
     back: `<button class="go" id="g-back" data-act="goBack">${t.back}</button>`,
   });
 
@@ -325,7 +333,10 @@
     if (CHANGES_GAME.includes(b.dataset.act)) { game.updated = Date.now(); save(); }
     render();
     Fx.tapped(b.id, box, b.dataset, big, b.matches('.t') ? COLORS[b.dataset.v] : null, dlg.open ? dlg : document.body);
-    if (b.dataset.act === 'next' && now().phase === 'bid' && !Fx.calm.matches) Fx.play(document.getElementById('round'), 'arrive');
+    if (b.dataset.act === 'next' && now().phase === 'bid' && !Fx.calm.matches) {
+      Fx.play(document.getElementById('round'), 'arrive');
+      document.querySelectorAll('.role').forEach(el => Fx.play(el, 'moved'));
+    }
     if (b.dataset.act === 'next' && isDone(game)) document.getElementById('awards')?.classList.add('reveal');
     if (b.dataset.act === 'demo') Guide.play();
     if (b.dataset.act === 'toGuide') Guide.watch();

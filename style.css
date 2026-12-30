@@ -146,3 +146,7 @@ button{transition:transform .12s,box-shadow .12s,filter .12s}
 .sparks{position:fixed;inset:0;pointer-events:none;z-index:9}.sparks i{position:absolute;width:16px;height:16px;margin:-8px;opacity:0;clip-path:polygon(50% 0,61% 36%,98% 36%,68% 58%,79% 95%,50% 72%,21% 95%,32% 58%,2% 36%,39% 36%);animation:spark .6s ease-out}
 @keyframes spark{0%{transform:scale(0);opacity:1}40%{opacity:1}100%{transform:translate(var(--x),var(--y)) scale(var(--s)) rotate(140deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){button{transition:none}.sparks{display:none}}
+.role{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:3px 11px 3px 5px;border-radius:20px;font-size:16px;font-weight:800;line-height:1.1;color:var(--ground);background:#cdbcff}
+.role svg{width:28px;height:28px;flex:none}.role.starts{background:var(--gold)}.steps .role{margin:0 0 0 10px;vertical-align:middle}
+.moved{transform-origin:left;animation:moved .5s ease-out}@keyframes moved{0%{transform:scale(0) rotate(-12deg)}65%{transform:scale(1.14)}}
+@media(min-width:600px){.who:has(.role){display:grid;grid-template-columns:auto 1fr;column-gap:18px}.who .role{grid-area:1/2/3/3;place-self:center start;margin:0;font-size:18px;padding:4px 15px 4px 8px}.who .role svg{width:34px;height:34px}}

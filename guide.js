@@ -75,7 +75,7 @@ const Guide = {
       <p class="verdict" id="verdict"><b>${g.seats[win]} ${g.trick[3]}.</b> ${g.demos[Guide.demo][1]}</p>`;
   },
 
-  screen(g, t, { topBar, chip, cardHelp, back }) {
+  screen(g, t, { topBar, chip, role, cardHelp, back }) {
     const c = (x, extra) => Guide.card(x, g, t, extra);
     const pips = (n, on) => Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('');
     const example = (said, won, cls) => { const p = Rules.points('classic', said, won); return `<div class="ex ${cls}"><span class="pips" aria-hidden="true">${pips(Math.max(said, won), said)}<br>${pips(Math.max(said, won), won)}</span><span>${g.score[5](said, won)}</span><b>${p > 0 ? '+' + p : '−' + -p}</b></div>`; };
@@ -83,7 +83,7 @@ const Guide = {
     <section class="card"><h2>${g.goal[0]}</h2><p>${g.goal[1]}</p><p>${g.goal[2]}</p></section>
     <section class="card"><h2>${g.cards[0]}</h2><div class="fan">${['r1', 'b5', 'g9', 'y13'].map(x => c(x)).join('')}</div><p>${g.cards[1]}</p>
       <div class="magic2"><div>${c('w')}<p>${g.cards[2]}</p></div><div>${c('j')}<p>${g.cards[3]}</p></div></div></section>
-    <section class="card"><h2>${g.round[0]}</h2><ol class="steps">${g.round[1].map(([a, b]) => `<li><b>${a}</b>${b}</li>`).join('')}</ol></section>
+    <section class="card"><h2>${g.round[0]}</h2><ol class="steps">${g.round[1].map(([a, b], i) => `<li><b>${a}${i === 0 ? role('deals') : i === 2 ? role('starts') : ''}</b>${b}</li>`).join('')}</ol></section>
     <section class="card"><h2>${g.follow[0]}</h2><p>${g.follow[1]}</p><div class="hand"><div><div class="fan">${['r3', 'r10', 'w', 'j'].map(x => c(x)).join('')}</div><span>${g.follow[2]}</span></div>
       <div><div class="fan">${['b8', 'g12'].map(x => c(x, 'no')).join('')}</div><span>${g.follow[3]}</span></div></div><p>${g.follow[4]}</p></section>
     <section class="card"><h2>${g.trick[0]}</h2><div class="case">${c('b5')}<p>${g.trick[1]}</p></div><div class="chips">${g.demos.map((d, i) => chip('demo-' + i, 'demo', i, '', Guide.demo === i, d[0])).join('')}</div>
