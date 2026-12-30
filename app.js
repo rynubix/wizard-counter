@@ -318,9 +318,11 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
+    const box = b.getBoundingClientRect(), big = b.matches('.go');
     actions[b.dataset.act](+b.dataset.i, b.dataset.v);
     if (CHANGES_GAME.includes(b.dataset.act)) { game.updated = Date.now(); save(); }
     render();
+    Fx.tapped(b.id, box, b.dataset, big, b.matches('.t') ? COLORS[b.dataset.v] : null, dlg.open ? dlg : document.body);
     if (b.dataset.act === 'next' && isDone(game)) document.getElementById('awards')?.classList.add('reveal');
     if (b.dataset.act === 'demo') Guide.play();
     if (b.dataset.act === 'toGuide') Guide.watch();
@@ -335,6 +337,7 @@
   });
   document.addEventListener('submit', e => {
     e.preventDefault();
+    const box = document.getElementById('start').getBoundingClientRect();
     const names = setup.names.map((n, i) => n.trim() || t.player(i + 1));
     if (new Set(names.map(n => n.toLowerCase())).size < names.length) setup.error = t.sameName;
     else {
@@ -345,6 +348,7 @@
       navigator.storage?.persist?.().catch(() => {});
     }
     render();
+    Fx.tapped('start', box, {}, true, null, document.body);
   });
   addEventListener('resize', drawGraph);
   dlg.addEventListener('close', () => { dialog = null; });
