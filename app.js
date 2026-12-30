@@ -155,7 +155,26 @@
       <button class="go" id="again" data-act="toSetup">${t.again}</button></section>${rest}</div>`;
   }
 
-  const awards = () => { const list = Stats.awards(game); return !list.length ? '' : `<section class="card prizes" id="awards"><h2>${t.awards}</h2><ul class="awards">${list.map((a, i) => {
+  // One window next to the round. Its button turns it over to the next of its sides.
+  const PANEL_KEY = 'wizard-panel';
+  let side = read(PANEL_KEY) === 'sheet' ? 'sheet' : 'graph', endSide = 'awards', turned = null;
+  const sideTitle = (title, next) => `<h2 class="with-round" id="side">${title}${next ? `<button id="flip" class="turn" data-act="flip" data-v="${next}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 1 14.5-3M20 14a8 8 0 0 1-14.5 3M19 2v5.5h-5.5M5 22v-5.5h5.5"/></svg>${t[next]}</button>` : ''}</h2>`;
+  function panel(totals) {
+    const sides = { ...(isDone(game) && Stats.awards(game).length ? { awards } : {}), ...(totals.length > 1 ? { graph } : {}), ...(totals.length ? { sheet } : {}) };
+    const keys = Object.keys(sides), wanted = isDone(game) ? endSide : side, at = Math.max(0, keys.indexOf(wanted));
+    return keys.length ? `<div class="flip">${sides[keys[at]](totals, keys.length > 1 ? keys[(at + 1) % keys.length] : '')}</div>` : '';
+  }
+  // Lays the old side on the back of the window and turns the window round.
+  function turnOver() {
+    const old = turned, box = app.querySelector('.flip'); turned = null;
+    if (!old || !box || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    old.querySelectorAll('[id]').forEach(e => { if (e.id !== 'chart' && e.id !== 'readout') e.removeAttribute('id'); });
+    old.classList.remove('reveal'); old.classList.add('back'); old.inert = true;
+    box.append(old); box.classList.add('turning');
+    setTimeout(() => { old.remove(); box.classList.remove('turning'); }, 720);
+  }
+
+  const awards = (_, next) => { const list = Stats.awards(game); return !list.length ? '' : `<section class="card prizes" id="awards">${sideTitle(t.awards, next)}<ul class="awards">${list.map((a, i) => {
     const [name, why] = t.award[a.key];
     return `<li style="--n:${i}">${Stats.icon(a.key)}<div><small>${name}</small><b>${esc(a.who.join(', '))}</b><span>${why(a)}</span></div></li>`;
   }).join('')}</ul></section>`; };
@@ -175,20 +194,19 @@
     ${view === 'stats' ? '' : `<button class="go alt" id="${p}stats" data-act="toStats">${t.stats}</button>`}<button class="go alt" id="${p}share" data-act="share">${t.share}</button></div>
     <p class="shared" role="status">${shared}</p>`;
 
-  const graph = totals => (totals.length < 2 ? '' : `<section class="card graph"><h2>${t.graph}</h2><p class="note">${t.graphNote}</p>
-    <svg id="chart" role="slider" tabindex="0" aria-label="${t.graph}" aria-valuemin="0"></svg><div id="readout"></div></section>`);
+  const graph = (_, next) => `<section class="card graph">${sideTitle(t.graph, next)}<p class="note">${t.graphNote}</p>
+    <svg id="chart" role="slider" tabindex="0" aria-label="${t.graph}" aria-valuemin="0"></svg><div id="readout"></div></section>`;
   function drawGraph() {
     const svg = document.getElementById('chart');
     if (svg) Chart.draw(svg, document.getElementById('readout'), game.players, Rules.totals(game), t, esc, num);
   }
 
-  function sheet(totals) {
-    if (!totals.length) return '';
-    return `<div class="sheet"><section class="card"><h2>${t.sheet}</h2><p class="note">${t.sheetNote}</p><div class="scroll"><table>
+  function sheet(totals, next) {
+    return `<section class="card sheet">${sideTitle(t.sheet, next)}<p class="note">${t.sheetNote}</p><div class="scroll"><table>
       <thead><tr><th scope="col">${t.rounds}</th>${game.players.map(n => `<th scope="col">${esc(n)}</th>`).join('')}</tr></thead>
       <tbody>${totals.map((row, i) => { const r = game.rounds[i]; return `<tr><th scope="row"><button id="ed-${i}" class="rn" data-act="edit" data-i="${i}" aria-label="${t.correct(i + 1)}, ${t.trump}: ${t.colors[r.trump]}"><i class="${r.trump}"></i>${i + 1}</button></th>${
-        row.map((x, p) => { const bid = Rules.finalBid(r, p), g = Rules.points(game.edition, bid, r.won[p]); return `<td><b>${num(x)}</b><small class="${bid === r.won[p] ? 'up' : 'down'}">${signed(g)}</small><small>${t.of(r.won[p], bid)}</small></td>`; }).join('')}</tr>`; }).reverse().join('')}</tbody></table></div>
-      <p class="note">${t.sheetKey}</p></section></div>`;
+        row.map((x, p) => { const bid = Rules.finalBid(r, p), g = Rules.points(game.edition, bid, r.won[p]); return `<td><b>${num(x)}</b><small class="${bid === r.won[p] ? 'up' : 'down'}">${signed(g)}</small><small>${t.of(r.won[p], bid)}</small></td>`; }).join('')}</tr>`; }).reverse().join('')}</tbody></table>
+      <p class="note">${t.sheetKey}</p></div></section>`;
   }
 
   let cameFrom = 'home'; // where Back leads from the rules and the stats
@@ -232,12 +250,12 @@
     let color = UNSET;
     if (view === 'game' && game) {
       const totals = Rules.totals(game), scores = totals.at(-1) ?? game.players.map(() => 0), r = game.rounds.at(-1);
-      const rest = graph(totals) + sheet(totals);
-      app.innerHTML = isDone(game) ? endScreen(scores, awards() + rest) : roundScreen(scores, rest);
+      const rest = panel(totals);
+      app.innerHTML = isDone(game) ? endScreen(scores, rest) : roundScreen(scores, rest);
       if (!isDone(game) && r.trump) color = COLORS[r.trump];
     } else app.innerHTML = view === 'setup' ? setupScreen() : view === 'guide' ? guideScreen() : view === 'stats' ? statsScreen() : homeScreen();
     app.dataset.view = view;
-    drawGraph();
+    drawGraph(); turnOver();
     if (saveFailed) app.insertAdjacentHTML('beforeend', `<p class="warn" role="alert">${t.notSaving}</p>`);
     if (helpOpen && document.getElementById('help')) document.getElementById('help').open = true;
     if (dialog) dlg.innerHTML = dialogs[dialog.kind]();
@@ -301,7 +319,11 @@
     },
     demo: i => { Guide.demo = i; },
     toSetup() { setup = newSetup(); go('setup'); },
-    open(_, id) { Chart.at = null; game = store.games.find(g => g.id === id); save(); go('game'); },
+    flip(_, v) {
+      turned = app.querySelector('.flip > .card');
+      if (isDone(game)) endSide = v; else { side = v; write(PANEL_KEY, v); }
+    },
+    open(_, id) { Chart.at = null; endSide = 'awards'; game = store.games.find(g => g.id === id); save(); go('game'); },
     menu: () => { shared = ''; dialog = { kind: 'menu' }; },
     close: () => { dialog = null; },
     askRemove: (_, id) => { dialog = { kind: 'remove', id }; },
@@ -317,7 +339,7 @@
       const r = now(), no = game.rounds.length;
       if (r.phase === 'bid') { if (!bidProblem(r, no)) r.phase = 'play'; }
       else if (r.phase === 'play' && !wonProblem(r, no)) {
-        r.phase = 'done'; Chart.at = null;
+        r.phase = 'done'; Chart.at = null; endSide = 'awards';
         if (no < game.total) game.rounds.push(newRound(game, no + 1));
       }
       scrollTo(0, 0);
@@ -330,11 +352,11 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    const box = b.getBoundingClientRect(), big = b.matches('.go');
+    const id = b.id, box = b.getBoundingClientRect(), big = b.matches('.go');
     actions[b.dataset.act](+b.dataset.i, b.dataset.v);
     if (CHANGES_GAME.includes(b.dataset.act)) { game.updated = Date.now(); save(); }
     render();
-    Fx.tapped(b.id, box, b.dataset, big, b.matches('.t') ? COLORS[b.dataset.v] : null, dlg.open ? dlg : document.body);
+    Fx.tapped(id, box, b.dataset, big, b.matches('.t') ? COLORS[b.dataset.v] : null, dlg.open ? dlg : document.body);
     if (b.dataset.act === 'next' && now().phase === 'bid' && !Fx.calm.matches) {
       Fx.play(document.getElementById('round'), 'arrive');
       document.querySelectorAll('.role').forEach(el => Fx.play(el, 'moved'));
