@@ -109,3 +109,13 @@ h3{margin:14px 0 0;font-size:19px;line-height:1.25}.card p{margin:6px 0 10px}
 .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}.counts div{background:var(--ground);border-radius:12px;padding:10px 2px;display:grid;font-size:14px;color:var(--soft)}.counts b{font-size:30px;line-height:1.1;color:var(--ink)}
 @media(max-width:400px){.fan{gap:6px}.fan .pc,.trick .pc{width:56px;height:82px}.magic2{gap:8px}.magic2>div{gap:8px}}
 @media(prefers-reduced-motion:reduce){.run,.run *{animation:none!important}}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.quick .go{margin:0;font-size:17px;min-height:50px;padding:6px 8px;line-height:1.15}.quick .go:last-child:nth-child(odd){grid-column:1/-1}
+.shared{margin:8px 0 0!important;overflow-wrap:anywhere;user-select:text}.shared:empty{display:none}
+.awards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:0 24px}.awards li{display:flex;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.medal{width:50px;height:50px;flex:none}.awards small{display:block;color:var(--gold);font-weight:800;font-size:15px}.awards b{display:block;font-size:20px;line-height:1.2;overflow-wrap:anywhere}.awards span{font-size:15px}
+.reveal li{animation:show .4s calc(.4s + var(--n)*.22s) backwards}.reveal .medal{animation:pop .5s calc(.4s + var(--n)*.22s) backwards}@keyframes pop{from{transform:scale(.2) rotate(-40deg)}70%{transform:scale(1.18)}}
+.record{padding:14px 0;border-bottom:1px solid var(--line)}.record h3{font-size:22px;margin:0;overflow-wrap:anywhere}.record p{margin:0 0 8px}
+.rate{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}.rate b{font-size:20px}.meter{grid-column:1/-1;height:10px;border-radius:5px;background:var(--ground);overflow:hidden}.meter i{display:block;height:100%;background:var(--gold);border-radius:5px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.nums div{display:flex;flex-direction:column}.nums dd{margin:0;font-size:24px;font-weight:800;line-height:1.2}.nums dt{font-weight:500;font-size:14px;color:var(--soft);line-height:1.2}
+@media(prefers-reduced-motion:reduce){.reveal *{animation:none!important}}
+.record+.go{margin-top:18px}

@@ -10,6 +10,7 @@ It knows the published editions and their special cards, speaks English and Germ
 It is a plain static site with no build step. Games are saved in the browser they are played in.
 
 - `rules.js`: editions, rounds, points and totals
+- `stats.js`: awards and player stats
 - `chart.js`: the points graph
 - `i18n.js`: all words, in English and German
 - `app.js`: the screens

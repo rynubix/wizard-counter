@@ -145,6 +145,26 @@
       <button class="go" id="again" data-act="toSetup">${t.again}</button></section>`;
   }
 
+  const awards = () => { const list = Stats.awards(game); return !list.length ? '' : `<section class="card" id="awards"><h2>${t.awards}</h2><ul class="awards">${list.map((a, i) => {
+    const [name, why] = t.award[a.key];
+    return `<li style="--n:${i}">${Stats.icon(a.key)}<div><small>${name}</small><b>${esc(a.who.join(', '))}</b><span>${why(a)}</span></div></li>`;
+  }).join('')}</ul></section>`; };
+
+  function statsScreen() {
+    const games = store.games.filter(isDone), show = v => (v === null ? '–' : num(v));
+    return `<header class="intro">${topBar()}<h1>${t.stats}</h1></header>
+      <section class="card"><p class="note">${games.length ? t.statsNote(games.length) : t.noStats}</p>
+      ${Stats.records(games).map(r => { const pct = Math.round(r.rate * 100); return `<article class="record"><h3>${esc(r.name)}</h3><p>${t.wins2(r.wins, r.games)}</p>
+        <div class="rate"><span>${t.rate}</span><b>${pct}${lang === 'de' ? ' ' : ''}%</b><div class="meter"><i style="width:${pct}%"></i></div><small>${t.hitsOf(r.hits, r.rounds)}</small></div>
+        <dl class="nums"><div><dd>${show(r.average)}</dd><dt>${t.average}</dt></div><div><dd>${show(r.best)}</dd><dt>${t.best}</dt></div><div><dd>${r.streak}</dd><dt>${t.streakLong}</dt></div></dl></article>`; }).join('')}
+      <button class="go" id="s-back" data-act="goBack">${t.back}</button></section>`;
+  }
+
+  // Small buttons that the homepage and the menu share.
+  const quick = p => `<div class="quick">${view === 'guide' ? '' : `<button class="go alt" id="${p}guide" data-act="toGuide">${GUIDE[lang].open}</button>`}
+    ${view === 'stats' ? '' : `<button class="go alt" id="${p}stats" data-act="toStats">${t.stats}</button>`}<button class="go alt" id="${p}share" data-act="share">${t.share}</button></div>
+    <p class="shared" role="status">${shared}</p>`;
+
   const graph = totals => (totals.length < 2 ? '' : `<section class="card"><h2>${t.graph}</h2><p class="note">${t.graphNote}</p>
     <svg id="chart" role="slider" tabindex="0" aria-label="${t.graph}" aria-valuemin="0"></svg><div id="readout"></div></section>`);
   function drawGraph() {
@@ -161,10 +181,11 @@
       <p class="note">${t.sheetKey}</p></section>`;
   }
 
-  let guideFrom = 'home'; // where Back leads from the rules
+  let cameFrom = 'home'; // where Back leads from the rules and the stats
+  let shared = '';       // what the share button has to say, if anything
   const guideScreen = () => Guide.screen(GUIDE[lang], t, {
     topBar: topBar(), chip, cardHelp: cardHelp(Rules.EDITIONS.a30.cards),
-    back: `<button class="go" id="g-back" data-act="fromGuide">${t.back}</button>`,
+    back: `<button class="go" id="g-back" data-act="goBack">${t.back}</button>`,
   });
 
   function homeScreen() {
@@ -172,7 +193,7 @@
     const all = [...store.games].sort((a, b) => b.updated - a.updated), last = all.find(g => !isDone(g));
     return `<header class="intro home"><img src="logo.svg" alt="" width="112" height="105"><h1>${t.title}</h1></header>
       <section class="card">${last ? `<button class="go two" id="carry-on" data-act="open" data-v="${last.id}">${t.carryOn}<small>${esc(last.players.join(', '))} · ${t.progress(last.rounds.length, last.total)}</small></button>` : ''}
-        <button class="go${last ? ' alt' : ''}" id="new" data-act="toSetup">${t.newGame}</button><button class="go alt" id="guide" data-act="toGuide">${GUIDE[lang].open}</button>${langPicker()}</section>
+        <button class="go${last ? ' alt' : ''}" id="new" data-act="toSetup">${t.newGame}</button>${quick('')}${langPicker()}</section>
       ${all.length ? `<section class="card"><h2>${t.saved}</h2><p class="note">${t.savedNote}</p>
       ${all.map(g => { const s = scoresOf(g), done = isDone(g), top = t.points(num(Math.max(...s))); return `<div class="saved"><button id="open-${g.id}" class="open" data-act="open" data-v="${g.id}">
         <b>${esc(g.players.join(', '))}</b><small>${date.format(g.updated)} · ${t.editions[g.edition]}</small>
@@ -183,8 +204,7 @@
   // ---- dialogs ------------------------------------------------------------
   const dialogs = {
     menu: () => `<h2 id="dlg-title">${t.menu}</h2>${langPicker()}<button class="go" id="m-home" data-act="toHome">${t.home}</button>
-      ${view === 'setup' ? '' : `<button class="go alt" id="m-new" data-act="toSetup">${t.newGame}</button>`}
-      ${view === 'guide' ? '' : `<button class="go alt" id="m-guide" data-act="toGuide">${GUIDE[lang].open}</button>`}<button class="soft" id="m-close" data-act="close">${t.close}</button>`,
+      ${view === 'setup' ? '' : `<button class="go alt" id="m-new" data-act="toSetup">${t.newGame}</button>`}${quick('m-')}<button class="soft" id="m-close" data-act="close">${t.close}</button>`,
     remove: () => `<h2 id="dlg-title">${t.removeAsk}</h2><p><b>${esc(store.games.find(g => g.id === dialog.id).players.join(', '))}</b><br>${t.removeNote}</p>
       <button class="go" id="r-yes" data-act="remove">${t.removeYes}</button><button class="soft" id="r-no" data-act="close">${t.cancel}</button>`,
     edit() {
@@ -202,9 +222,9 @@
     let color = UNSET;
     if (view === 'game' && game) {
       const totals = Rules.totals(game), scores = totals.at(-1) ?? game.players.map(() => 0), r = game.rounds.at(-1);
-      app.innerHTML = (isDone(game) ? endScreen(scores) : roundScreen(scores)) + graph(totals) + sheet(totals);
+      app.innerHTML = (isDone(game) ? endScreen(scores) + awards() : roundScreen(scores)) + graph(totals) + sheet(totals);
       if (!isDone(game) && r.trump) color = COLORS[r.trump];
-    } else app.innerHTML = view === 'setup' ? setupScreen() : view === 'guide' ? guideScreen() : homeScreen();
+    } else app.innerHTML = view === 'setup' ? setupScreen() : view === 'guide' ? guideScreen() : view === 'stats' ? statsScreen() : homeScreen();
     drawGraph();
     if (saveFailed) app.insertAdjacentHTML('beforeend', `<p class="warn" role="alert">${t.notSaving}</p>`);
     if (helpOpen && document.getElementById('help')) document.getElementById('help').open = true;
@@ -221,7 +241,8 @@
   const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
   // From "not said yet", minus means 0 and plus means 1.
   const bump = (v, by, max) => (v === null ? (by > 0 ? 1 : 0) : clamp(v + by, 0, max));
-  const go = to => { view = to; dialog = null; scrollTo(0, 0); };
+  const go = to => { shared = ''; view = to; dialog = null; scrollTo(0, 0); };
+  const visit = to => { if (view !== 'guide' && view !== 'stats') cameFrom = view; go(to); };
   const now = () => game.rounds.at(-1);
   // Runs a setup change and keeps a full-length game full-length.
   function refit(change) {
@@ -254,12 +275,22 @@
     rounds: (_, v) => { setup.rounds = clamp(setup.rounds + +v, 1, Rules.maxRounds(setup.edition, setup.names.length)); },
     toGame: () => go('game'),
     toHome: () => go('home'),
-    toGuide() { guideFrom = view; go('guide'); },
-    fromGuide: () => go(guideFrom),
+    toGuide: () => visit('guide'),
+    toStats: () => visit('stats'),
+    goBack: () => go(cameFrom),
+    share() {
+      // The phone's own share sheet where there is one, otherwise copy the link.
+      const url = new URL('./', location.href).href, say = text => { shared = text; render(); };
+      const copy = () => navigator.clipboard.writeText(url).then(() => say(t.copied));
+      const byHand = () => say(`${t.copyFail} ${esc(url)}`);
+      if (navigator.share) navigator.share({ title: t.title, text: t.shareText, url }).catch(e => { if (e.name !== 'AbortError') byHand(); });
+      else if (navigator.clipboard) copy().catch(byHand);
+      else byHand();
+    },
     demo: i => { Guide.demo = i; },
     toSetup() { setup = newSetup(); go('setup'); },
     open(_, id) { Chart.at = null; game = store.games.find(g => g.id === id); save(); go('game'); },
-    menu: () => { dialog = { kind: 'menu' }; },
+    menu: () => { shared = ''; dialog = { kind: 'menu' }; },
     close: () => { dialog = null; },
     askRemove: (_, id) => { dialog = { kind: 'remove', id }; },
     remove() {
@@ -290,6 +321,7 @@
     actions[b.dataset.act](+b.dataset.i, b.dataset.v);
     if (CHANGES_GAME.includes(b.dataset.act)) { game.updated = Date.now(); save(); }
     render();
+    if (b.dataset.act === 'next' && isDone(game)) document.getElementById('awards')?.classList.add('reveal');
     if (b.dataset.act === 'demo') Guide.play();
     if (b.dataset.act === 'toGuide') Guide.watch();
   });
